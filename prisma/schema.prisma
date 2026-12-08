@@ -1,0 +1,77 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id              String           @id @default(cuid())
+  email           String           @unique
+  phone           String           @unique
+  passwordHash    String
+  role            String           @default("WP") // "WP" | "SUPER_ADMIN"
+  fullName        String
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+  businessProfile BusinessProfile?
+  notifications   Notification[]
+}
+
+model BusinessProfile {
+  id                  String             @id @default(cuid())
+  userId              String             @unique
+  user                User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  businessName        String
+  ownerName           String
+  province            String             @default("Sulawesi Barat")
+  regency             String
+  district            String
+  addressDetail       String
+  category            String             // "OVER_10" | "UNDER_OR_EQUAL_10"
+  permitNumber        String?
+  permitDebitM3PerDay Float?
+  permitDate          DateTime
+  permitExpiryDate    DateTime
+  reports             ComplianceReport[]
+  createdAt           DateTime           @default(now())
+  updatedAt           DateTime           @updatedAt
+}
+
+model ComplianceReport {
+  id             String          @id @default(cuid())
+  businessId     String
+  business       BusinessProfile @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  indicatorType  String          // TAX_PAYMENT | DEBIT_MONTHLY | MAT_MONTHLY | INFILTRATION_WELL | WATER_METER | WATER_QUALITY
+  periodMonth    Int
+  periodYear     Int
+  reportDate     DateTime        @default(now())
+  summaryText    String
+  detailsJson    String          @default("{}")
+  attachmentUrl  String?
+  attachmentName String?
+  status         String          @default("PENDING") // PENDING | APPROVED | REJECTED
+  adminNotes     String?
+  verifiedAt     DateTime?
+  verifiedById   String?
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+
+  @@index([businessId, indicatorType, periodYear, periodMonth])
+  @@index([status])
+}
+
+model Notification {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title     String
+  message   String
+  type      String   @default("INFO") // PERMIT_WARNING | PERMIT_EXPIRED | REPORT_APPROVED | REPORT_REJECTED | INFO
+  isRead    Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@index([userId, isRead])
+}
