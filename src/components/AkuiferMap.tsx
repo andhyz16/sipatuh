@@ -391,18 +391,29 @@ export function AkuiferMap({
         }
       }
 
-      // 3. Data Geolistrik (122 titik)
+      // 3. Data Geolistrik (117 titik berkoordinat valid)
       if (showGeolistrik && geolistrikGeoJson) {
         for (const f of geolistrikGeoJson.features) {
-          const coords = f.geometry?.coordinates as number[] | undefined;
-          if (!coords || coords.length < 2) continue;
+          const coords = f.geometry?.coordinates as unknown[] | undefined;
+          if (
+            !coords ||
+            coords.length < 2 ||
+            typeof coords[0] !== "number" ||
+            typeof coords[1] !== "number" ||
+            !Number.isFinite(coords[0]) ||
+            !Number.isFinite(coords[1]) ||
+            coords[0] === 0 ||
+            coords[1] === 0
+          ) {
+            continue;
+          }
           const p = f.properties || {};
           const marker = L.circleMarker([coords[1], coords[0]], {
-            radius: 5,
+            radius: 5.5,
             color: "#ffffff",
             weight: 1.5,
             fillColor: "#f97316",
-            fillOpacity: 0.9,
+            fillOpacity: 0.92,
           });
           marker.bindPopup(`
             <div style="font-family:Inter,sans-serif;min-width:200px;font-size:11px">
@@ -428,8 +439,19 @@ export function AkuiferMap({
       // 4. Titik Database Air Tanah ESDM (666+ titik)
       if (showTitikEsdm && filteredTitikFeatures.length > 0) {
         for (const f of filteredTitikFeatures) {
-          const coords = f.geometry?.coordinates as number[] | undefined;
-          if (!coords || coords.length < 2) continue;
+          const coords = f.geometry?.coordinates as unknown[] | undefined;
+          if (
+            !coords ||
+            coords.length < 2 ||
+            typeof coords[0] !== "number" ||
+            typeof coords[1] !== "number" ||
+            !Number.isFinite(coords[0]) ||
+            !Number.isFinite(coords[1]) ||
+            coords[0] === 0 ||
+            coords[1] === 0
+          ) {
+            continue;
+          }
           const p = f.properties || {};
           const kat = p["Kategori Sumur"] || "Lainnya";
           const fillColor = getTitikColor(kat);
@@ -885,6 +907,10 @@ export function AkuiferMap({
             <span className="inline-flex items-center gap-1">
               <span className="h-2 w-2 rounded-full bg-purple-600" />
               Mata Air
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <span className="h-2 w-2 rounded-full bg-orange-500" />
+              Geolistrik
             </span>
           </div>
         </div>
