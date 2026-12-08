@@ -14,11 +14,12 @@ import {
   CheckCircle2,
   XCircle,
   ExternalLink,
-  BellRing,
   Eye,
   RefreshCw,
   MapPin,
   FileCheck2,
+  MessageCircle,
+  X,
 } from "lucide-react";
 import {
   ComplianceLevelBadge,
@@ -114,6 +115,15 @@ export function AdminDashboardClient({ adminName }: { adminName: string }) {
   const [reports, setReports] = useState<AdminReportRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [toast, setToast] = useState<string | null>(null);
+  const [lastWaAction, setLastWaAction] = useState<{
+    label: string;
+    waMeUrl: string;
+    reportId?: string;
+    businessName: string;
+    phone: string;
+    fonnteConfigured?: boolean;
+  } | null>(null);
+  const [sendingWaId, setSendingWaId] = useState<string | null>(null);
 
   // Filters for Rekap WP
   const [searchQuery, setSearchQuery] = useState("");
@@ -200,6 +210,16 @@ export function AdminDashboardClient({ adminName }: { adminName: string }) {
         showToast(json.error || "Gagal memverifikasi laporan.");
       } else {
         showToast(json.message);
+        if (json.whatsappPreview) {
+          setLastWaAction({
+            label: `Kirim hasil verifikasi ke WA ${json.whatsappPreview.businessName} (${json.whatsappPreview.phone})`,
+            waMeUrl: json.whatsappPreview.waMeUrl,
+            reportId: json.whatsappPreview.reportId,
+            businessName: json.whatsappPreview.businessName,
+            phone: json.whatsappPreview.phone,
+            fonnteConfigured: json.whatsappPreview.fonnteConfigured,
+          });
+        }
         await loadData();
       }
     } finally {
@@ -207,20 +227,57 @@ export function AdminDashboardClient({ adminName }: { adminName: string }) {
     }
   }
 
+  async function handleSendVerificationWa(reportId: string) {
+    setSendingWaId(reportId);
+    try {
+      const res = await fetch("/api/admin/whatsapp", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ reportId }),
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        showToast(json.error || "Gagal mengirim WhatsApp.");
+        return;
+      }
+      showToast(json.message);
+      if (json.whatsapp && !json.whatsapp.sentViaApi && json.whatsapp.waMeUrl) {
+        window.open(json.whatsapp.waMeUrl, "_blank", "noopener,noreferrer");
+      }
+      setLastWaAction(null);
+    } finally {
+      setSendingWaId(null);
+    }
+  }
+
   async function handleSendPermitReminder(
     businessId: string,
     businessName: string
   ) {
-    const res = await fetch(`/api/admin/wp/${businessId}`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({}),
-    });
-    const json = await res.json();
-    if (res.ok) {
-      showToast(json.message || `Pengingat dikirim ke ${businessName}.`);
-    } else {
-      showToast(json.error || "Gagal mengirim pengingat.");
+    setSendingWaId(businessId);
+    try {
+      const res = await fetch(`/api/admin/wp/${businessId}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({}),
+      });
+      const json = await res.json();
+      if (res.ok) {
+        showToast(json.message || `Pengingat dikirim ke ${businessName}.`);
+        if (json.whatsapp && !json.whatsapp.sentViaApi && json.whatsapp.waMeUrl) {
+          window.open(json.whatsapp.waMeUrl, "_blank", "noopener,noreferrer");
+          setLastWaAction({
+            label: `Jika tab WhatsApp tidak terbuka otomatis, klik untuk buka WA ${businessName}`,
+            waMeUrl: json.whatsapp.waMeUrl,
+            businessName,
+            phone: json.whatsapp.phone,
+          });
+        }
+      } else {
+        showToast(json.error || "Gagal mengirim pengingat.");
+      }
+    } finally {
+      setSendingWaId(null);
     }
   }
 
@@ -423,6 +480,50 @@ export function AdminDashboardClient({ adminName }: { adminName: string }) {
         {toast && (
           <div className="rounded-xl border border-sky-200 bg-sky-50 px-4 py-3 text-sm font-medium text-sky-900 shadow-xs">
             {toast}
+          </div>
+        )}
+
+        {lastWaAction && (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs text-emerald-900 shadow-xs">
+            <div className="flex items-center gap-2 font-medium">
+              <MessageCircle className="h-4.5 w-4.5 text-emerald-600 shrink-0" />
+              <span>{lastWaAction.label}</span>
+            </div>
+            <div className="flex items-center gap-2">
+              {lastWaAction.reportId ? (
+                <button
+                  type="button"
+                  disabled={sendingWaId === lastWaAction.reportId}
+                  onClick={() =>
+                    handleSendVerificationWa(lastWaAction.reportId!)
+                  }
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-60 cursor-pointer"
+                >
+                  <MessageCircle className="h-3.5 w-3.5" />
+                  {lastWaAction.fonnteConfigured
+                    ? "Kirim Otomatis via WA"
+                    : "Buka & Kirim via WhatsApp"}
+                </button>
+              ) : (
+                <a
+                  href={lastWaAction.waMeUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700"
+                >
+                  <MessageCircle className="h-3.5 w-3.5" />
+                  Buka WhatsApp
+                </a>
+              )}
+              <button
+                type="button"
+                onClick={() => setLastWaAction(null)}
+                className="rounded-lg p-1 text-emerald-700 hover:bg-emerald-100 cursor-pointer"
+                aria-label="Tutup"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
           </div>
         )}
 
@@ -920,9 +1021,31 @@ export function AdminDashboardClient({ adminName }: { adminName: string }) {
                         <strong>Ringkasan Laporan:</strong> {rep.summaryText}
                       </div>
 
-                      {rep.adminNotes && !isPending && (
-                        <div className="text-xs text-slate-600">
-                          <strong>Catatan Verifikasi:</strong> {rep.adminNotes}
+                      {!isPending && (
+                        <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100">
+                          <div className="text-xs text-slate-600">
+                            {rep.adminNotes ? (
+                              <>
+                                <strong>Catatan Verifikasi:</strong>{" "}
+                                {rep.adminNotes}
+                              </>
+                            ) : (
+                              <span className="text-slate-400">
+                                Telah diverifikasi ({rep.business.user.phone})
+                              </span>
+                            )}
+                          </div>
+                          <button
+                            type="button"
+                            disabled={sendingWaId === rep.id}
+                            onClick={() => handleSendVerificationWa(rep.id)}
+                            className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-60 transition cursor-pointer"
+                          >
+                            <MessageCircle className="h-3.5 w-3.5" />
+                            {sendingWaId === rep.id
+                              ? "Menyiapkan WA..."
+                              : "Kirim Hasil ke WA"}
+                          </button>
                         </div>
                       )}
 
@@ -1036,17 +1159,20 @@ export function AdminDashboardClient({ adminName }: { adminName: string }) {
                         </button>
                         <button
                           type="button"
+                          disabled={sendingWaId === w.id}
                           onClick={() =>
                             handleSendPermitReminder(w.id, w.businessName)
                           }
-                          className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold text-white cursor-pointer ${
+                          className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold text-white disabled:opacity-60 cursor-pointer ${
                             expired
                               ? "bg-rose-600 hover:bg-rose-700"
-                              : "bg-amber-600 hover:bg-amber-700"
+                              : "bg-emerald-600 hover:bg-emerald-700"
                           }`}
                         >
-                          <BellRing className="h-3.5 w-3.5" />
-                          Kirim Notifikasi
+                          <MessageCircle className="h-3.5 w-3.5" />
+                          {sendingWaId === w.id
+                            ? "Mengirim..."
+                            : "Kirim Notifikasi & WA"}
                         </button>
                       </div>
                     </div>

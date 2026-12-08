@@ -93,10 +93,20 @@ export async function PATCH(request: Request) {
       },
     });
 
+    const userRecord = await prisma.user.findUnique({
+      where: { id: session.userId },
+      select: { phone: true },
+    });
+
     await syncPermitNotificationForUser(
       session.userId,
       updated.businessName,
-      updated.permitExpiryDate
+      updated.permitExpiryDate,
+      {
+        ownerName: updated.ownerName,
+        phone: userRecord?.phone,
+        permitNumber: updated.permitNumber,
+      }
     );
 
     return NextResponse.json({

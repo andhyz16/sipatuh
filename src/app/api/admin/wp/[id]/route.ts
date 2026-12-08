@@ -1,7 +1,15 @@
 import { NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { calculateComplianceScore, formatDateID } from "@/lib/scoring";
+import {
+  calculateComplianceScore,
+  evaluatePermitStatus,
+  formatDateID,
+} from "@/lib/scoring";
+import {
+  buildPermitWarningWaMessage,
+  sendWhatsAppMessage,
+} from "@/lib/whatsapp";
 
 export async function GET(
   request: Request,
@@ -61,7 +69,7 @@ export async function POST(
   }
 
   const { id } = await context.params;
-  const body = await request.json();
+  const body = await request.json().catch(() => ({}));
   const title =
     String(body.title || "").trim() ||
     "Pengingat Perpanjangan Masa Berlaku Izin Air Tanah";
@@ -69,6 +77,9 @@ export async function POST(
 
   const business = await prisma.businessProfile.findUnique({
     where: { id },
+    include: {
+      user: { select: { phone: true, email: true } },
+    },
   });
 
   if (!business) {
@@ -78,7 +89,9 @@ export async function POST(
     );
   }
 
-  const message =
+  const permitEvaluation = evaluatePermitStatus(business.permitExpiryDate);
+
+  const inAppMessage =
     customMessage ||
     `Yth. ${business.ownerName} (${business.businessName}), masa berlaku izin pengusahaan air tanah Anda berakhir pada ${formatDateID(
       business.permitExpiryDate
@@ -87,13 +100,31 @@ export async function POST(
   await prisma.notification.create({
     data: {
       userId: business.userId,
-      type: "PERMIT_WARNING",
+      type:
+        permitEvaluation.status === "EXPIRED"
+          ? "PERMIT_EXPIRED"
+          : "PERMIT_WARNING",
       title,
-      message,
+      message: inAppMessage,
     },
   });
 
+  const waText =
+    customMessage ||
+    buildPermitWarningWaMessage({
+      businessName: business.businessName,
+      ownerName: business.ownerName,
+      permitNumber: business.permitNumber,
+      permitExpiryDate: business.permitExpiryDate,
+      permitEvaluation,
+    });
+
+  const whatsapp = await sendWhatsAppMessage(business.user.phone, waText);
+
   return NextResponse.json({
-    message: `Notifikasi pengingat berhasil dikirim ke ${business.businessName}.`,
+    message: whatsapp.sentViaApi
+      ? `Notifikasi aplikasi & pesan WhatsApp otomatis terkirim ke ${business.businessName} (${business.user.phone}).`
+      : `Notifikasi aplikasi tersimpan untuk ${business.businessName}. Membuka WhatsApp untuk mengirim pesan ke ${business.user.phone}.`,
+    whatsapp,
   });
 }

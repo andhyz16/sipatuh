@@ -8,8 +8,8 @@ import {
   Mail,
   Calendar,
   ExternalLink,
-  BellRing,
   RefreshCw,
+  MessageCircle,
 } from "lucide-react";
 import {
   ComplianceLevelBadge,
@@ -147,6 +147,17 @@ export function WpDetailModal({
                   <span className="inline-flex items-center gap-1.5">
                     <Phone className="h-3.5 w-3.5 text-slate-400" />
                     {detail.business.user.phone}
+                    <a
+                      href={`https://wa.me/${detail.business.user.phone
+                        .replace(/\D/g, "")
+                        .replace(/^0/, "62")}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1 rounded-md bg-emerald-100 px-2 py-0.5 text-[11px] font-semibold text-emerald-800 hover:bg-emerald-200 transition"
+                    >
+                      <MessageCircle className="h-3 w-3" />
+                      Chat WA
+                    </a>
                   </span>
                 </div>
                 <div className="flex flex-wrap items-center gap-2 pt-1">
@@ -189,10 +200,10 @@ export function WpDetailModal({
                       detail.business.businessName
                     )
                   }
-                  className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-amber-600 px-3 py-1.5 font-semibold text-white hover:bg-amber-700 cursor-pointer"
+                  className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 font-semibold text-white hover:bg-emerald-700 cursor-pointer"
                 >
-                  <BellRing className="h-3.5 w-3.5" />
-                  Kirim Pengingat Izin
+                  <MessageCircle className="h-3.5 w-3.5" />
+                  Kirim Pengingat & WA
                 </button>
               </div>
             )}

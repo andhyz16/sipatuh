@@ -42,7 +42,12 @@ export async function GET(request: Request) {
   await syncPermitNotificationForUser(
     user.id,
     user.businessProfile.businessName,
-    user.businessProfile.permitExpiryDate
+    user.businessProfile.permitExpiryDate,
+    {
+      ownerName: user.businessProfile.ownerName,
+      phone: user.phone,
+      permitNumber: user.businessProfile.permitNumber,
+    }
   );
 
   const notifications = await prisma.notification.findMany({

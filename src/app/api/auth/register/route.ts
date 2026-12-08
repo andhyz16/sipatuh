@@ -170,7 +170,12 @@ export async function POST(request: Request) {
     await syncPermitNotificationForUser(
       createdUser.id,
       businessName,
-      permitExpiryDate
+      permitExpiryDate,
+      {
+        ownerName,
+        phone,
+        permitNumber,
+      }
     );
 
     const token = await createSessionToken({

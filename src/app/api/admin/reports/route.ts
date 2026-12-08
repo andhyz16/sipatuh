@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { INDICATORS_OVER_10, MONTH_NAMES_ID } from "@/lib/scoring";
+import { buildVerificationWaMessage, buildWaMeUrl } from "@/lib/whatsapp";
 
 export async function GET(request: Request) {
   const session = await getSession();
@@ -69,7 +70,13 @@ export async function PATCH(request: Request) {
 
     const report = await prisma.complianceReport.findUnique({
       where: { id: reportId },
-      include: { business: true },
+      include: {
+        business: {
+          include: {
+            user: { select: { phone: true } },
+          },
+        },
+      },
     });
 
     if (!report) {
@@ -110,12 +117,28 @@ export async function PATCH(request: Request) {
       },
     });
 
+    const waMessage = buildVerificationWaMessage({
+      businessName: report.business.businessName,
+      ownerName: report.business.ownerName,
+      indicatorLabel,
+      periodText,
+      status: decision,
+      adminNotes,
+    });
+
     return NextResponse.json({
       message:
         decision === "APPROVED"
           ? "Laporan berhasil disetujui dan masuk ke skor kepatuhan WP."
-          : "Laporan ditolak dan notifikasi perbaikan telah dikirim ke WP.",
+          : "Laporan ditolak dan notifikasi perbaikan telah dikirim ke portal WP.",
       report: updated,
+      whatsappPreview: {
+        reportId: updated.id,
+        businessName: report.business.businessName,
+        phone: report.business.user.phone,
+        waMeUrl: buildWaMeUrl(report.business.user.phone, waMessage),
+        fonnteConfigured: Boolean(process.env.FONNTE_TOKEN),
+      },
     });
   } catch (err) {
     console.error("Verify report error:", err);

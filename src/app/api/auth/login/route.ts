@@ -50,7 +50,12 @@ export async function POST(request: Request) {
       await syncPermitNotificationForUser(
         user.id,
         user.businessProfile.businessName,
-        user.businessProfile.permitExpiryDate
+        user.businessProfile.permitExpiryDate,
+        {
+          ownerName: user.businessProfile.ownerName,
+          phone: user.phone,
+          permitNumber: user.businessProfile.permitNumber,
+        }
       );
     }
 
