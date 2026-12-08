@@ -24,6 +24,7 @@ import {
   Gauge,
   Menu,
   X,
+  Settings,
 } from "lucide-react";
 import {
   ComplianceLevelBadge,
@@ -33,6 +34,7 @@ import {
 } from "@/components/ComplianceBadge";
 import { ReportFormModal } from "@/components/wp/ReportFormModal";
 import { NpatSimulator } from "@/components/NpatSimulator";
+import { AccountSettingsPanel } from "@/components/AccountSettingsPanel";
 import {
   formatDateID,
   getCategoryLabel,
@@ -119,7 +121,7 @@ export function WpDashboardClient() {
   const [month, setMonth] = useState(new Date().getMonth() + 1);
   const [year, setYear] = useState(CURRENT_YEAR);
   const [activeTab, setActiveTab] = useState<
-    "dashboard" | "map" | "fasilitasi" | "history" | "profile"
+    "dashboard" | "map" | "fasilitasi" | "history" | "profile" | "settings"
   >("dashboard");
   const [data, setData] = useState<WpDashboardData | null>(null);
   const [serviceRequests, setServiceRequests] = useState<ServiceRequestItem[]>(
@@ -306,6 +308,7 @@ export function WpDashboardClient() {
       icon: FileText,
     },
     { id: "profile" as const, label: "Profil & Izin", icon: Building2 },
+    { id: "settings" as const, label: "Pengaturan Akun", icon: Settings },
   ];
   const currentTabObj = wpTabs.find((t) => t.id === activeTab) || wpTabs[0];
 
@@ -1483,6 +1486,27 @@ export function WpDashboardClient() {
                 </button>
               </div>
             </form>
+          </div>
+        )}
+
+        {/* TAB 6: PENGATURAN AKUN (UBAH PROFIL LOGIN & PASSWORD) */}
+        {activeTab === "settings" && (
+          <div className="space-y-4">
+            <div>
+              <h2 className="text-base font-bold text-slate-900">
+                Pengaturan Akun &amp; Password
+              </h2>
+              <p className="text-xs text-slate-500 mt-0.5">
+                Perbarui nama pemilik, email/nomor HP login, atau ubah password
+                akun AKUIFER Anda.
+              </p>
+            </div>
+            <AccountSettingsPanel
+              onProfileUpdated={() => {
+                showToastMessage("Pengaturan akun berhasil disimpan.");
+                loadDashboard();
+              }}
+            />
           </div>
         )}
       </main>

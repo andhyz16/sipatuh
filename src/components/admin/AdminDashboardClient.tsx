@@ -26,6 +26,7 @@ import {
   Printer,
   Send,
   Menu,
+  Settings,
 } from "lucide-react";
 import {
   ComplianceLevelBadge,
@@ -34,6 +35,7 @@ import {
 } from "@/components/ComplianceBadge";
 import { WpDetailModal } from "@/components/admin/WpDetailModal";
 import { NpatSimulator } from "@/components/NpatSimulator";
+import { AccountSettingsPanel } from "@/components/AccountSettingsPanel";
 import {
   formatDateID,
   INDICATORS_OVER_10,
@@ -191,8 +193,15 @@ export function AdminDashboardClient({ adminName }: { adminName: string }) {
   const [quarter, setQuarter] = useState(
     Math.floor(new Date().getMonth() / 3) + 1
   );
+  const [displayAdminName, setDisplayAdminName] = useState(adminName);
   const [activeTab, setActiveTab] = useState<
-    "overview" | "recap" | "verify" | "permits" | "fasilitasi" | "evaluasi"
+    | "overview"
+    | "recap"
+    | "verify"
+    | "permits"
+    | "fasilitasi"
+    | "evaluasi"
+    | "settings"
   >("overview");
 
   const [overview, setOverview] = useState<AdminOverviewData | null>(null);
@@ -568,6 +577,11 @@ export function AdminDashboardClient({ adminName }: { adminName: string }) {
       label: "Evaluasi & Triwulan",
       icon: ClipboardCheck,
     },
+    {
+      id: "settings" as const,
+      label: "Pengaturan Akun",
+      icon: Settings,
+    },
   ];
   const currentAdminTab =
     adminTabs.find((t) => t.id === activeTab) || adminTabs[0];
@@ -595,7 +609,7 @@ export function AdminDashboardClient({ adminName }: { adminName: string }) {
                 </span>
               </div>
               <div className="truncate text-[11px] sm:text-xs text-slate-400">
-                {adminName}
+                {displayAdminName}
               </div>
             </div>
           </div>
@@ -1967,6 +1981,27 @@ export function AdminDashboardClient({ adminName }: { adminName: string }) {
                 </table>
               </div>
             </div>
+          </div>
+        )}
+
+        {/* TAB 7: PENGATURAN AKUN ADMIN */}
+        {activeTab === "settings" && (
+          <div className="space-y-4">
+            <div>
+              <h2 className="text-base font-bold text-slate-900">
+                Pengaturan Profil &amp; Keamanan Akun Admin
+              </h2>
+              <p className="text-xs text-slate-500 mt-0.5">
+                Ubah nama tampilan, alamat email/nomor HP login, atau ganti
+                password akun Admin AKUIFER Anda.
+              </p>
+            </div>
+            <AccountSettingsPanel
+              onProfileUpdated={(u) => {
+                setDisplayAdminName(u.fullName);
+                showToast("Profil Admin berhasil diperbarui.");
+              }}
+            />
           </div>
         )}
       </main>
