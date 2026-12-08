@@ -70,7 +70,7 @@ export default function LoginPage() {
                 Masuk ke SI-PATUH
               </h1>
               <p className="text-xs text-slate-500">
-                Portal Wajib Pajak & Super Admin — Sulawesi Barat
+                Portal Wajib Pajak & Admin — Sulawesi Barat
               </p>
             </div>
           </div>

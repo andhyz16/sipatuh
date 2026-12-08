@@ -34,9 +34,36 @@ export const INDICATORS_OVER_10: IndicatorDefinition[] = [
     label: "Kewajiban Pembayaran Pajak Bulanan",
     shortLabel: "Pajak Bulanan",
     frequency: "MONTHLY",
-    weight: 20,
+    weight: 15,
     description:
       "Pelaporan & unggah bukti setor SSPD / pembayaran pajak air tanah setiap bulan.",
+  },
+  {
+    key: "WATER_METER",
+    label: "Pemasangan Meteran Air (Water Meter)",
+    shortLabel: "Water Meter",
+    frequency: "FACILITY",
+    weight: 15,
+    description:
+      "Pemasangan, nomor seri, segel, dan kalibrasi meteran air pada setiap titik sumur bor.",
+  },
+  {
+    key: "INFILTRATION_WELL",
+    label: "Kewajiban Sumur Resapan / Sumur Pantau",
+    shortLabel: "Sumur Resapan/Pantau",
+    frequency: "FACILITY",
+    weight: 15,
+    description:
+      "Ketersediaan dan kondisi fisik sumur resapan dan/atau sumur pantau yang terverifikasi.",
+  },
+  {
+    key: "WATER_QUALITY",
+    label: "Pengukuran Uji Kualitas Air Tanah",
+    shortLabel: "Uji Kualitas Air",
+    frequency: "PERIODIC_6M",
+    weight: 15,
+    description:
+      "Hasil uji laboratorium kualitas air tanah berkala (pH, TDS, kekeruhan, mikrobiologi) yang masih berlaku.",
   },
   {
     key: "DEBIT_MONTHLY",
@@ -57,24 +84,6 @@ export const INDICATORS_OVER_10: IndicatorDefinition[] = [
       "Pengukuran dan pelaporan kedalaman Muka Air Tanah (MAT) statis & dinamis tiap bulan.",
   },
   {
-    key: "INFILTRATION_WELL",
-    label: "Kewajiban Sumur Resapan / Sumur Pantau",
-    shortLabel: "Sumur Resapan/Pantau",
-    frequency: "FACILITY",
-    weight: 15,
-    description:
-      "Ketersediaan dan kondisi fisik sumur resapan dan/atau sumur pantau yang terverifikasi.",
-  },
-  {
-    key: "WATER_METER",
-    label: "Pemasangan Meteran Air (Water Meter)",
-    shortLabel: "Water Meter",
-    frequency: "FACILITY",
-    weight: 10,
-    description:
-      "Pemasangan, nomor seri, segel, dan kalibrasi meteran air pada setiap titik sumur bor.",
-  },
-  {
     key: "PERMIT_VALIDITY",
     label: "Masa Berlaku Izin WP",
     shortLabel: "Masa Berlaku Izin",
@@ -82,15 +91,6 @@ export const INDICATORS_OVER_10: IndicatorDefinition[] = [
     weight: 10,
     description:
       "Status keberlakuan izin SIPA/pengusahaan air tanah beserta peringatan 6 bulan sebelum berakhir.",
-  },
-  {
-    key: "WATER_QUALITY",
-    label: "Pengukuran Uji Kualitas Air Tanah",
-    shortLabel: "Uji Kualitas Air",
-    frequency: "PERIODIC_6M",
-    weight: 15,
-    description:
-      "Hasil uji laboratorium kualitas air tanah berkala (pH, TDS, kekeruhan, mikrobiologi) yang masih berlaku.",
   },
 ];
 
@@ -100,9 +100,18 @@ export const INDICATORS_UNDER_10: IndicatorDefinition[] = [
     label: "Kewajiban Pembayaran Pajak Bulanan",
     shortLabel: "Pajak Bulanan",
     frequency: "MONTHLY",
-    weight: 35,
+    weight: 30,
     description:
       "Pelaporan & unggah bukti pembayaran pajak air tanah setiap bulan.",
+  },
+  {
+    key: "WATER_METER",
+    label: "Pemasangan Meteran Air (Water Meter)",
+    shortLabel: "Water Meter",
+    frequency: "FACILITY",
+    weight: 25,
+    description:
+      "Pemasangan dan fungsi meteran air (water meter) yang terverifikasi.",
   },
   {
     key: "INFILTRATION_WELL",
@@ -112,15 +121,6 @@ export const INDICATORS_UNDER_10: IndicatorDefinition[] = [
     weight: 25,
     description:
       "Pembangunan dan pemeliharaan sumur resapan yang dibuktikan foto/dokumen terverifikasi.",
-  },
-  {
-    key: "WATER_METER",
-    label: "Pemasangan Meteran Air (Water Meter)",
-    shortLabel: "Water Meter",
-    frequency: "FACILITY",
-    weight: 20,
-    description:
-      "Pemasangan dan fungsi meteran air (water meter) yang terverifikasi.",
   },
   {
     key: "PERMIT_VALIDITY",

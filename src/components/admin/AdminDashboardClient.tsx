@@ -296,7 +296,7 @@ export function AdminDashboardClient({ adminName }: { adminName: string }) {
       <div className="min-h-screen flex items-center justify-center bg-slate-50">
         <div className="flex items-center gap-2.5 text-sm font-medium text-slate-600">
           <RefreshCw className="h-4 w-4 animate-spin text-sky-600" />
-          Memuat Dashboard Super Admin...
+          Memuat Dashboard Admin...
         </div>
       </div>
     );
@@ -315,7 +315,7 @@ export function AdminDashboardClient({ adminName }: { adminName: string }) {
             </div>
             <div>
               <div className="text-sm font-bold tracking-tight">
-                Super Admin — SI-PATUH Air Tanah Sulbar
+                Admin — SI-PATUH Air Tanah Sulbar
               </div>
               <div className="text-xs text-slate-400">{adminName}</div>
             </div>

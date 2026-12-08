@@ -666,7 +666,7 @@ export function ReportFormModal({
               rows={2}
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
-              placeholder="Keterangan tambahan untuk verifikator Super Admin..."
+              placeholder="Keterangan tambahan untuk verifikator Admin..."
               className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm"
             />
           </div>

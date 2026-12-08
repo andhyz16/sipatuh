@@ -105,7 +105,7 @@ export async function PATCH(request: Request) {
             : `Laporan Perlu Perbaikan: ${indicatorDef?.shortLabel || indicatorLabel}`,
         message:
           decision === "APPROVED"
-            ? `Laporan ${indicatorLabel} periode ${periodText} telah diverifikasi dan disetujui oleh Super Admin.${adminNotes ? ` Catatan: ${adminNotes}` : ""}`
+            ? `Laporan ${indicatorLabel} periode ${periodText} telah diverifikasi dan disetujui oleh Admin.${adminNotes ? ` Catatan: ${adminNotes}` : ""}`
             : `Laporan ${indicatorLabel} periode ${periodText} ditolak. Alasan: ${adminNotes}. Silakan kirim ulang laporan dengan bukti yang sesuai.`,
       },
     });

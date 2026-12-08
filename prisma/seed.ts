@@ -42,16 +42,16 @@ async function main() {
   const adminPassword = await bcrypt.hash("admin123", 10);
   const wpPassword = await bcrypt.hash("wp123456", 10);
 
-  // 1. Super Admin (selalu dipastikan ada)
+  // 1. Admin (selalu dipastikan ada)
   await prisma.user.upsert({
     where: { email: "admin@sulbarprov.go.id" },
-    update: {},
+    update: { fullName: "Admin ESDM Sulawesi Barat" },
     create: {
       email: "admin@sulbarprov.go.id",
       phone: "08114100001",
       passwordHash: adminPassword,
       role: "SUPER_ADMIN",
-      fullName: "Super Admin ESDM Sulawesi Barat",
+      fullName: "Admin ESDM Sulawesi Barat",
     },
   });
 
@@ -506,7 +506,7 @@ async function main() {
     }
   }
 
-  console.log("Seed selesai! Akun Super Admin & 6 WP Sulawesi Barat siap digunakan.");
+  console.log("Seed selesai! Akun Admin & 6 WP Sulawesi Barat siap digunakan.");
 }
 
 main()

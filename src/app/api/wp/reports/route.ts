@@ -78,7 +78,7 @@ export async function POST(request: Request) {
 
     return NextResponse.json(
       {
-        message: "Laporan berhasil dikirim dan menunggu verifikasi Super Admin.",
+        message: "Laporan berhasil dikirim dan menunggu verifikasi Admin.",
         report: created,
       },
       { status: 201 }

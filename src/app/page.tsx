@@ -72,7 +72,7 @@ export default async function HomePage() {
                 </h1>
                 <p className="mt-4 text-base text-slate-300 leading-relaxed max-w-2xl">
                   Platform digital terpadu untuk pelaporan bulanan Wajib Pajak (WP),
-                  verifikasi bukti oleh Super Admin, perhitungan skor kepatuhan otomatis
+                  verifikasi bukti oleh Admin, perhitungan skor kepatuhan otomatis
                   skala 0–100, serta peringatan dini 6 bulan sebelum masa berlaku izin berakhir.
                 </p>
                 <div className="mt-8 flex flex-wrap gap-3">
@@ -122,7 +122,7 @@ export default async function HomePage() {
                           Notifikasi Izin 6 Bulan Sebelum Berakhir
                         </div>
                         <p className="text-xs text-slate-300 mt-0.5">
-                          Sistem otomatis memberi peringatan kepada WP & Super Admin saat sisa
+                          Sistem otomatis memberi peringatan kepada WP & Admin saat sisa
                           masa berlaku izin ≤ 6 bulan.
                         </p>
                       </div>
@@ -133,10 +133,10 @@ export default async function HomePage() {
                       </div>
                       <div>
                         <div className="text-sm font-semibold">
-                          Verifikasi Bukti & Rekap Super Admin
+                          Verifikasi Bukti & Rekap Admin
                         </div>
                         <p className="text-xs text-slate-300 mt-0.5">
-                          Super Admin memverifikasi bukti foto/PDF, memantau kepatuhan per kabupaten,
+                          Admin memverifikasi bukti foto/PDF, memantau kepatuhan per kabupaten,
                           dan mengekspor rekapitulasi.
                         </p>
                       </div>

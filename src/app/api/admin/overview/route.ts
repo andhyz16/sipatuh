@@ -8,7 +8,7 @@ export async function GET(request: Request) {
   const session = await getSession();
   if (!session || session.role !== "SUPER_ADMIN") {
     return NextResponse.json(
-      { error: "Hanya Super Admin yang dapat mengakses halaman ini." },
+      { error: "Hanya Admin yang dapat mengakses halaman ini." },
       { status: 403 }
     );
   }

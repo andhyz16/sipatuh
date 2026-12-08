@@ -411,7 +411,7 @@ export function WpDashboardClient() {
                 </div>
                 <p className="mt-3 text-xs text-slate-500 max-w-xs">
                   Skor dihitung otomatis dari laporan yang telah diverifikasi &
-                  disetujui oleh Super Admin Provinsi Sulawesi Barat.
+                  disetujui oleh Admin Provinsi Sulawesi Barat.
                 </p>
               </div>
 
@@ -514,7 +514,7 @@ export function WpDashboardClient() {
                   </h2>
                   <p className="text-xs text-slate-500">
                     Unggah laporan dan bukti untuk setiap indikator agar diverifikasi
-                    oleh Super Admin.
+                    oleh Admin.
                   </p>
                 </div>
               </div>
@@ -626,7 +626,7 @@ export function WpDashboardClient() {
             </h2>
             <p className="text-xs text-slate-500 mb-5">
               Seluruh laporan yang Anda kirim beserta status verifikasi dan
-              catatan dari Super Admin.
+              catatan dari Admin.
             </p>
 
             {data.reports.length === 0 ? (
@@ -946,7 +946,7 @@ export function WpDashboardClient() {
           onSuccess={() => {
             setModalIndicator(null);
             showToastMessage(
-              "Laporan berhasil dikirim! Menunggu verifikasi dari Super Admin."
+              "Laporan berhasil dikirim! Menunggu verifikasi dari Admin."
             );
             loadDashboard();
           }}
