@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { writeFile, mkdir } from "fs/promises";
 import path from "path";
+import { put } from "@vercel/blob";
 import { getSession } from "@/lib/auth";
 
 const ALLOWED_EXTENSIONS = new Set([".jpg", ".jpeg", ".png", ".webp", ".pdf"]);
@@ -10,7 +11,10 @@ export async function POST(request: Request) {
   try {
     const session = await getSession();
     if (!session) {
-      return NextResponse.json({ error: "Silakan login terlebih dahulu." }, { status: 401 });
+      return NextResponse.json(
+        { error: "Silakan login terlebih dahulu." },
+        { status: 401 }
+      );
     }
 
     const formData = await request.formData();
@@ -48,6 +52,29 @@ export async function POST(request: Request) {
       .toString(36)
       .slice(2, 8)}-${safeBase}${ext}`;
 
+    // Use Vercel Blob when configured (production/preview on Vercel)
+    if (process.env.BLOB_READ_WRITE_TOKEN || process.env.BLOB_STORE_ID) {
+      const blob = await put(`bukti-wp/${uniqueFileName}`, file, {
+        access: "public",
+      });
+      return NextResponse.json({
+        url: blob.url,
+        fileName: originalName,
+      });
+    }
+
+    // Prevent writing to ephemeral filesystem on Vercel without Blob configured
+    if (process.env.VERCEL) {
+      return NextResponse.json(
+        {
+          error:
+            "Vercel Blob Storage belum terhubung. Aktifkan Vercel Blob di menu Storage proyek Vercel Anda.",
+        },
+        { status: 500 }
+      );
+    }
+
+    // Local development fallback
     const uploadDir = path.join(process.cwd(), "public", "uploads");
     await mkdir(uploadDir, { recursive: true });
 

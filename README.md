@@ -1,6 +1,6 @@
 # SI-PATUH Air Tanah — Provinsi Sulawesi Barat
 
-Aplikasi Web Full-Stack (Next.js + Prisma + SQLite) untuk Pelaporan, Verifikasi, dan Penilaian Tingkat Kepatuhan Wajib Pajak (WP) Pengusahaan Air Tanah khusus wilayah **Provinsi Sulawesi Barat**.
+Aplikasi Web Full-Stack (Next.js + Prisma PostgreSQL + Vercel Blob) untuk Pelaporan, Verifikasi, dan Penilaian Tingkat Kepatuhan Wajib Pajak (WP) Pengusahaan Air Tanah khusus wilayah **Provinsi Sulawesi Barat**.
 
 ## Fitur Utama
 
@@ -34,23 +34,27 @@ Aplikasi Web Full-Stack (Next.js + Prisma + SQLite) untuk Pelaporan, Verifikasi,
 4. **Peringatan & Notifikasi 6 Bulan Sebelum Masa Berlaku Izin Berakhir**
    - Banner peringatan otomatis di Portal WP, lonceng notifikasi, dan tab khusus *Monitoring Peringatan Izin* di Dashboard Super Admin.
 5. **Alur Verifikasi Bukti & Rekap Super Admin**
-   - WP mengunggah laporan dan bukti (JPG/PNG/WEBP/PDF).
+   - WP mengunggah laporan dan bukti (JPG/PNG/WEBP/PDF) yang tersimpan aman di **Vercel Blob Storage**.
    - Super Admin memeriksa lampiran dan menyetujui/menolak (beserta catatan perbaikan).
    - Super Admin melihat statistik se-Sulawesi Barat per kabupaten, detail skor tiap pengusaha, dan dapat mengekspor rekapitulasi ke **CSV / Excel**.
 
-## Cara Menjalankan
+## Deploy ke Vercel + Domain `sipatuh.andhyz.my.id`
 
-```bash
-cp .env.example .env
-npm install
-npx prisma db push
-npm run db:seed
-npm run dev
-```
+1. Buka [vercel.com/new](https://vercel.com/new) dan import repository GitHub `andhyz16/sipatuh`.
+2. Di halaman proyek Vercel, buka tab **Storage** lalu hubungkan:
+   - **Prisma Postgres** atau **Neon Postgres** (otomatis mengisi `DATABASE_URL`).
+   - **Vercel Blob** (otomatis mengisi `BLOB_READ_WRITE_TOKEN`).
+3. Di **Settings → Environment Variables**, tambahkan `JWT_SECRET` (string acak minimal 32 karakter).
+4. Setelah deploy pertama selesai, sinkronkan tabel & akun awal ke database cloud dari komputer Anda:
+   ```bash
+   npx vercel link
+   npx vercel env pull .env.local
+   npx prisma db push
+   npm run db:seed
+   ```
+5. Di **Settings → Domains**, tambahkan **`sipatuh.andhyz.my.id`**, lalu masukkan record DNS (CNAME) persis seperti yang ditampilkan Vercel ke panel DNS domain `andhyz.my.id`.
 
-Buka di browser: `http://localhost:3000`
-
-## Akun Demo Bawaan
+## Akun Demo Bawaan (Setelah `npm run db:seed`)
 
 | Peran | Email | Nomor HP | Password |
 |---|---|---|---|

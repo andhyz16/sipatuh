@@ -28,6 +28,6 @@ jobs:
 
       - name: Build Next.js application
         env:
-          DATABASE_URL: "file:./dev.db"
+          DATABASE_URL: "postgresql://ci:ci@localhost:5432/sipatuh"
           JWT_SECRET: "ci-build-secret-key-placeholder"
         run: npm run build
