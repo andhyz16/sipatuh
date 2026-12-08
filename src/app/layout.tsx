@@ -2,9 +2,9 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "SI-PATUH Air Tanah — Provinsi Sulawesi Barat",
+  title: "AKUIFER — Aplikasi Kepatuhan Izin, Fasilitasi, dan Evaluasi Air Tanah",
   description:
-    "Sistem Pelaporan & Penilaian Tingkat Kepatuhan Wajib Pajak Pengusahaan Air Tanah Provinsi Sulawesi Barat",
+    "Patuh Izinnya, Terfasilitasi Usahanya, Terjaga Airnya. Platform terpadu pengawasan kepatuhan, pemetaan CAT & sebaran sumur, fasilitasi NPAT, serta evaluasi air tanah Provinsi Sulawesi Barat.",
 };
 
 export default function RootLayout({

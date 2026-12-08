@@ -1,33 +1,40 @@
 "use client";
 
 import React from "react";
-import type { ComplianceLevel, PermitStatus } from "@/lib/scoring";
+import type { ComplianceColor, ComplianceLevel, PermitStatus } from "@/lib/scoring";
 
-export function ComplianceLevelBadge({ level }: { level: ComplianceLevel | string }) {
-  const styles: Record<string, string> = {
-    "Sangat Patuh": "bg-emerald-50 text-emerald-700 border-emerald-200",
-    Patuh: "bg-sky-50 text-sky-700 border-sky-200",
-    "Cukup Patuh": "bg-amber-50 text-amber-700 border-amber-200",
-    "Tidak Patuh": "bg-rose-50 text-rose-700 border-rose-200",
+export function ComplianceLevelBadge({
+  level,
+  color,
+}: {
+  level: ComplianceLevel | string;
+  color?: ComplianceColor;
+}) {
+  const resolved =
+    color ||
+    (level === "Patuh"
+      ? "green"
+      : level === "Peringatan"
+      ? "yellow"
+      : "red");
+
+  const styles: Record<ComplianceColor, string> = {
+    green: "bg-emerald-50 text-emerald-700 border-emerald-200",
+    yellow: "bg-amber-50 text-amber-800 border-amber-300",
+    red: "bg-rose-50 text-rose-700 border-rose-200",
+  };
+
+  const dot: Record<ComplianceColor, string> = {
+    green: "bg-emerald-500",
+    yellow: "bg-amber-500",
+    red: "bg-rose-500",
   };
 
   return (
     <span
-      className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-semibold ${
-        styles[level] || "bg-slate-100 text-slate-700 border-slate-200"
-      }`}
+      className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-semibold ${styles[resolved]}`}
     >
-      <span
-        className={`h-1.5 w-1.5 rounded-full ${
-          level === "Sangat Patuh"
-            ? "bg-emerald-500"
-            : level === "Patuh"
-            ? "bg-sky-500"
-            : level === "Cukup Patuh"
-            ? "bg-amber-500"
-            : "bg-rose-500"
-        }`}
-      />
+      <span className={`h-2 w-2 rounded-full ${dot[resolved]}`} />
       {level}
     </span>
   );
@@ -57,10 +64,10 @@ export function ReportStatusBadge({ status }: { status: string }) {
     },
     WARNING_6_MONTHS: {
       label: "Peringatan ≤ 6 Bulan",
-      cls: "bg-amber-50 text-amber-700 border-amber-200",
+      cls: "bg-amber-50 text-amber-800 border-amber-300",
     },
     EXPIRED: {
-      label: "Izin Kadaluarsa",
+      label: "Izin Mati",
       cls: "bg-rose-50 text-rose-700 border-rose-200",
     },
   };
@@ -104,9 +111,11 @@ export function PermitStatusPill({
 
 export function ScoreRing({
   score,
+  color,
   size = 132,
 }: {
   score: number;
+  color?: ComplianceColor;
   size?: number;
 }) {
   const strokeWidth = 11;
@@ -115,12 +124,12 @@ export function ScoreRing({
   const clamped = Math.max(0, Math.min(100, score));
   const offset = circumference - (clamped / 100) * circumference;
 
+  const resolved =
+    color || (clamped >= 80 ? "green" : clamped >= 50 ? "yellow" : "red");
   const strokeColor =
-    clamped >= 85
+    resolved === "green"
       ? "#059669"
-      : clamped >= 70
-      ? "#0284c7"
-      : clamped >= 50
+      : resolved === "yellow"
       ? "#d97706"
       : "#e11d48";
 

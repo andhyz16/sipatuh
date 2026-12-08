@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
+import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import {
   Droplets,
@@ -17,6 +18,10 @@ import {
   RefreshCw,
   MapPin,
   Save,
+  Map as MapIcon,
+  HandHelping,
+  Send,
+  Gauge,
 } from "lucide-react";
 import {
   ComplianceLevelBadge,
@@ -25,6 +30,7 @@ import {
   ScoreRing,
 } from "@/components/ComplianceBadge";
 import { ReportFormModal } from "@/components/wp/ReportFormModal";
+import { NpatSimulator } from "@/components/NpatSimulator";
 import {
   formatDateID,
   getCategoryLabel,
@@ -38,6 +44,12 @@ import {
   SULBAR_PROVINCE,
   SULBAR_REGENCIES,
 } from "@/lib/sulbar-regions";
+import { CAT_ZONE_OPTIONS } from "@/lib/cat-zones";
+
+const AkuiferMap = dynamic(
+  () => import("@/components/AkuiferMap").then((m) => m.AkuiferMap),
+  { ssr: false }
+);
 
 interface WpDashboardData {
   user: {
@@ -59,6 +71,9 @@ interface WpDashboardData {
     permitDebitM3PerDay: number | null;
     permitDate: string;
     permitExpiryDate: string;
+    latitude: number | null;
+    longitude: number | null;
+    catZone: string | null;
   };
   score: ComplianceScoreResult;
   reports: Array<{
@@ -84,21 +99,43 @@ interface WpDashboardData {
   }>;
 }
 
+interface ServiceRequestItem {
+  id: string;
+  type: "KONSULTASI" | "KEBERATAN";
+  subject: string;
+  message: string;
+  status: "OPEN" | "IN_PROGRESS" | "RESOLVED";
+  adminReply: string | null;
+  repliedAt: string | null;
+  createdAt: string;
+}
+
 const CURRENT_YEAR = new Date().getFullYear();
 
 export function WpDashboardClient() {
   const router = useRouter();
   const [month, setMonth] = useState(new Date().getMonth() + 1);
   const [year, setYear] = useState(CURRENT_YEAR);
-  const [activeTab, setActiveTab] = useState<"dashboard" | "history" | "profile">(
-    "dashboard"
-  );
+  const [activeTab, setActiveTab] = useState<
+    "dashboard" | "map" | "fasilitasi" | "history" | "profile"
+  >("dashboard");
   const [data, setData] = useState<WpDashboardData | null>(null);
+  const [serviceRequests, setServiceRequests] = useState<ServiceRequestItem[]>(
+    []
+  );
   const [loading, setLoading] = useState(true);
   const [showNotifPanel, setShowNotifPanel] = useState(false);
   const [modalIndicator, setModalIndicator] =
     useState<ReportIndicatorType | null>(null);
   const [toast, setToast] = useState<string | null>(null);
+
+  // Fasilitasi form state
+  const [reqType, setReqType] = useState<"KONSULTASI" | "KEBERATAN">(
+    "KONSULTASI"
+  );
+  const [reqSubject, setReqSubject] = useState("");
+  const [reqMessage, setReqMessage] = useState("");
+  const [submittingReq, setSubmittingReq] = useState(false);
 
   // Profile form state
   const [profileForm, setProfileForm] = useState({
@@ -112,22 +149,31 @@ export function WpDashboardClient() {
     permitDebitM3PerDay: "",
     permitDate: "",
     permitExpiryDate: "",
+    catZone: CAT_ZONE_OPTIONS[0],
+    latitude: "",
+    longitude: "",
   });
   const [savingProfile, setSavingProfile] = useState(false);
 
   const loadDashboard = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await fetch(
-        `/api/wp/dashboard?month=${month}&year=${year}`,
-        { cache: "no-store" }
-      );
-      if (res.status === 401) {
+      const [dashRes, svcRes] = await Promise.all([
+        fetch(`/api/wp/dashboard?month=${month}&year=${year}`, {
+          cache: "no-store",
+        }),
+        fetch("/api/wp/services", { cache: "no-store" }),
+      ]);
+      if (dashRes.status === 401) {
         router.push("/login");
         return;
       }
-      const json: WpDashboardData = await res.json();
+      const json: WpDashboardData = await dashRes.json();
       setData(json);
+      if (svcRes.ok) {
+        const svcJson = await svcRes.json();
+        setServiceRequests(svcJson.requests || []);
+      }
       setProfileForm({
         businessName: json.business.businessName,
         ownerName: json.business.ownerName,
@@ -142,6 +188,13 @@ export function WpDashboardClient() {
             : "",
         permitDate: json.business.permitDate.slice(0, 10),
         permitExpiryDate: json.business.permitExpiryDate.slice(0, 10),
+        catZone: json.business.catZone || CAT_ZONE_OPTIONS[0],
+        latitude:
+          json.business.latitude !== null ? String(json.business.latitude) : "",
+        longitude:
+          json.business.longitude !== null
+            ? String(json.business.longitude)
+            : "",
       });
     } finally {
       setLoading(false);
@@ -185,11 +238,41 @@ export function WpDashboardClient() {
       if (!res.ok) {
         showToastMessage(json.error || "Gagal menyimpan profil.");
       } else {
-        showToastMessage("Profil usaha dan masa berlaku izin diperbarui.");
+        showToastMessage(
+          "Profil usaha, izin, dan koordinat sumur berhasil diperbarui."
+        );
         await loadDashboard();
       }
     } finally {
       setSavingProfile(false);
+    }
+  }
+
+  async function handleSubmitServiceRequest(e: React.FormEvent) {
+    e.preventDefault();
+    if (!reqSubject.trim() || !reqMessage.trim()) return;
+    setSubmittingReq(true);
+    try {
+      const res = await fetch("/api/wp/services", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          type: reqType,
+          subject: reqSubject,
+          message: reqMessage,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        showToastMessage(json.error || "Gagal mengirim permohonan.");
+      } else {
+        showToastMessage(json.message);
+        setReqSubject("");
+        setReqMessage("");
+        await loadDashboard();
+      }
+    } finally {
+      setSubmittingReq(false);
     }
   }
 
@@ -198,7 +281,7 @@ export function WpDashboardClient() {
       <div className="min-h-screen flex items-center justify-center bg-slate-50">
         <div className="flex items-center gap-2.5 text-sm font-medium text-slate-600">
           <RefreshCw className="h-4 w-4 animate-spin text-sky-600" />
-          Memuat Portal Wajib Pajak...
+          Memuat Portal AKUIFER...
         </div>
       </div>
     );
@@ -208,6 +291,7 @@ export function WpDashboardClient() {
 
   const unreadCount = data.notifications.filter((n) => !n.isRead).length;
   const permitEval = data.score.permitEvaluation;
+  const debitEval = data.score.debitEvaluation;
 
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col">
@@ -219,6 +303,14 @@ export function WpDashboardClient() {
               <Droplets className="h-5 w-5" />
             </div>
             <div className="min-w-0">
+              <div className="flex items-center gap-2">
+                <span className="text-xs font-extrabold tracking-wide text-sky-700">
+                  AKUIFER
+                </span>
+                <span className="hidden sm:inline text-[11px] text-slate-400">
+                  • Patuh, Mudah, Terjaga
+                </span>
+              </div>
               <div className="truncate text-sm font-bold text-slate-900">
                 {data.business.businessName}
               </div>
@@ -227,7 +319,7 @@ export function WpDashboardClient() {
                   {data.business.regency}, {SULBAR_PROVINCE}
                 </span>
                 <span>•</span>
-                <span className="font-semibold text-sky-700">
+                <span className="font-semibold text-teal-700">
                   {getCategoryLabel(data.business.category)}
                 </span>
               </div>
@@ -309,15 +401,17 @@ export function WpDashboardClient() {
         </div>
 
         {/* Navigation Tabs */}
-        <div className="mx-auto max-w-6xl px-4 sm:px-6 flex gap-1 border-t border-slate-100">
+        <div className="mx-auto max-w-6xl px-4 sm:px-6 flex gap-1 overflow-x-auto border-t border-slate-100">
           {[
-            { id: "dashboard", label: "Ringkasan & Skor", icon: CheckCircle2 },
+            { id: "dashboard", label: "Kepatuhan & Skor", icon: CheckCircle2 },
+            { id: "map", label: "Peta CAT & Sumur", icon: MapIcon },
+            { id: "fasilitasi", label: "Fasilitasi & NPAT", icon: HandHelping },
             {
               id: "history",
               label: `Riwayat Laporan (${data.reports.length})`,
               icon: FileText,
             },
-            { id: "profile", label: "Profil & Izin Usaha", icon: Building2 },
+            { id: "profile", label: "Profil & Izin", icon: Building2 },
           ].map((tab) => {
             const Icon = tab.icon;
             const active = activeTab === tab.id;
@@ -326,9 +420,16 @@ export function WpDashboardClient() {
                 key={tab.id}
                 type="button"
                 onClick={() =>
-                  setActiveTab(tab.id as "dashboard" | "history" | "profile")
+                  setActiveTab(
+                    tab.id as
+                      | "dashboard"
+                      | "map"
+                      | "fasilitasi"
+                      | "history"
+                      | "profile"
+                  )
                 }
-                className={`inline-flex items-center gap-2 border-b-2 px-4 py-3 text-sm font-semibold transition cursor-pointer ${
+                className={`inline-flex items-center gap-2 whitespace-nowrap border-b-2 px-4 py-3 text-sm font-semibold transition cursor-pointer ${
                   active
                     ? "border-sky-700 text-sky-700"
                     : "border-transparent text-slate-500 hover:text-slate-800"
@@ -369,53 +470,81 @@ export function WpDashboardClient() {
               <div>
                 <h2 className="text-sm font-bold">
                   {permitEval.status === "EXPIRED"
-                    ? "PERINGATAN KRITIS: Masa Berlaku Izin WP Telah Berakhir!"
-                    : "PERINGATAN DINI (≤ 6 Bulan): Masa Berlaku Izin WP Segera Berakhir"}
+                    ? "PERINGATAN MERAH: Izin Pengusahaan Air Tanah Telah Mati!"
+                    : "PERINGATAN KUNING (≤ 6 Bulan): Masa Berlaku Izin Segera Berakhir"}
                 </h2>
                 <p className="text-xs mt-1 leading-relaxed">
-                  Izin pengusahaan air tanah Anda berlaku hingga{" "}
+                  Izin Anda berlaku hingga{" "}
                   <strong>{formatDateID(data.business.permitExpiryDate)}</strong>{" "}
-                  ({permitEval.label}). Segera urus perpanjangan izin dan perbarui
-                  tanggal masa berlaku di menu{" "}
-                  <strong>Profil & Izin Usaha</strong> agar nilai skor kepatuhan
-                  tetap maksimal.
+                  ({permitEval.label}). Gunakan menu <strong>Fasilitasi</strong>{" "}
+                  jika memerlukan konsultasi perpanjangan izin atau perbarui
+                  tanggal izin di menu <strong>Profil &amp; Izin</strong>.
                 </p>
               </div>
             </div>
-            <button
-              type="button"
-              onClick={() => setActiveTab("profile")}
-              className={`shrink-0 rounded-xl px-4 py-2 text-xs font-bold text-white cursor-pointer ${
-                permitEval.status === "EXPIRED"
-                  ? "bg-rose-600 hover:bg-rose-700"
-                  : "bg-amber-600 hover:bg-amber-700"
-              }`}
-            >
-              Perbarui Data Izin
-            </button>
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => setActiveTab("fasilitasi")}
+                className="rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-bold text-slate-800 hover:bg-slate-50 cursor-pointer"
+              >
+                Konsultasi Izin
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveTab("profile")}
+                className={`rounded-xl px-4 py-2 text-xs font-bold text-white cursor-pointer ${
+                  permitEval.status === "EXPIRED"
+                    ? "bg-rose-600 hover:bg-rose-700"
+                    : "bg-amber-600 hover:bg-amber-700"
+                }`}
+              >
+                Perbarui Izin
+              </button>
+            </div>
           </div>
         )}
 
-        {/* TAB 1: DASHBOARD & SKOR */}
+        {/* TAB 1: KEPATUHAN & SKOR */}
         {activeTab === "dashboard" && (
           <>
-            {/* Period Filter + Score Summary */}
             <div className="grid gap-6 lg:grid-cols-12">
               <div className="lg:col-span-5 rounded-2xl border border-slate-200 bg-white p-6 shadow-xs flex flex-col items-center text-center justify-center">
                 <div className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-4">
-                  Nilai Skor Kepatuhan — {MONTH_NAMES_ID[month - 1]} {year}
+                  Status &amp; Skor Kepatuhan — {MONTH_NAMES_ID[month - 1]}{" "}
+                  {year}
                 </div>
-                <ScoreRing score={data.score.totalScore} size={148} />
+                <ScoreRing
+                  score={data.score.totalScore}
+                  color={data.score.statusColor}
+                  size={148}
+                />
                 <div className="mt-4">
-                  <ComplianceLevelBadge level={data.score.complianceLevel} />
+                  <ComplianceLevelBadge
+                    level={data.score.complianceLevel}
+                    color={data.score.statusColor}
+                  />
                 </div>
-                <p className="mt-3 text-xs text-slate-500 max-w-xs">
-                  Skor dihitung otomatis dari laporan yang telah diverifikasi &
-                  disetujui oleh Admin Provinsi Sulawesi Barat.
-                </p>
+                {/* Explicit Reasons Box */}
+                <div
+                  className={`mt-4 w-full rounded-xl border p-3 text-left text-xs ${
+                    data.score.statusColor === "green"
+                      ? "border-emerald-200 bg-emerald-50/70 text-emerald-900"
+                      : data.score.statusColor === "yellow"
+                      ? "border-amber-200 bg-amber-50/70 text-amber-950"
+                      : "border-rose-200 bg-rose-50/70 text-rose-900"
+                  }`}
+                >
+                  <div className="font-bold mb-1">Alasan Status Kepatuhan:</div>
+                  <ul className="space-y-1">
+                    {data.score.reasons.map((r) => (
+                      <li key={r}>• {r}</li>
+                    ))}
+                  </ul>
+                </div>
               </div>
 
-              <div className="lg:col-span-7 rounded-2xl border border-slate-200 bg-white p-6 shadow-xs flex flex-col justify-between">
+              <div className="lg:col-span-7 rounded-2xl border border-slate-200 bg-white p-6 shadow-xs flex flex-col justify-between gap-4">
                 <div>
                   <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
                     <div>
@@ -423,7 +552,7 @@ export function WpDashboardClient() {
                         Periode Penilaian Kepatuhan
                       </h2>
                       <p className="text-xs text-slate-500">
-                        Pilih bulan & tahun untuk melihat atau mengirim laporan
+                        Zona: <strong>{data.business.catZone || "CAT Sulawesi Barat"}</strong>
                       </p>
                     </div>
                     <div className="flex items-center gap-2">
@@ -454,7 +583,7 @@ export function WpDashboardClient() {
                     </div>
                   </div>
 
-                  <div className="mt-5 grid grid-cols-2 sm:grid-cols-3 gap-3">
+                  <div className="mt-4 grid grid-cols-2 sm:grid-cols-3 gap-3">
                     <div className="rounded-xl bg-slate-50 border border-slate-100 p-3.5">
                       <div className="text-xs text-slate-500">
                         Indikator Terpenuhi
@@ -474,7 +603,7 @@ export function WpDashboardClient() {
                     </div>
                     <div className="col-span-2 sm:col-span-1 rounded-xl bg-slate-50 border border-slate-100 p-3.5">
                       <div className="text-xs text-slate-500">
-                        Kategori Usaha
+                        Kategori Debit
                       </div>
                       <div className="mt-1 text-sm font-bold text-sky-800">
                         {data.business.category === "OVER_10"
@@ -483,9 +612,59 @@ export function WpDashboardClient() {
                       </div>
                     </div>
                   </div>
+
+                  {/* Evaluasi Debit vs Izin */}
+                  <div className="mt-4 rounded-xl border border-slate-200 bg-slate-50/70 p-3.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                      <span className="inline-flex items-center gap-1.5 font-bold text-slate-800">
+                        <Gauge className="h-4 w-4 text-sky-600" />
+                        Evaluasi Debit vs Kuota Izin Bulanan
+                      </span>
+                      <span
+                        className={`font-bold ${
+                          debitEval.isExceeded
+                            ? "text-rose-700"
+                            : debitEval.isNearLimit
+                            ? "text-amber-700"
+                            : "text-emerald-700"
+                        }`}
+                      >
+                        {debitEval.statusLabel}
+                      </span>
+                    </div>
+                    {debitEval.monthlyQuotaM3 && (
+                      <div className="mt-2">
+                        <div className="flex justify-between text-[11px] text-slate-500 mb-1">
+                          <span>
+                            Realisasi: {debitEval.reportedDebitM3 ?? 0} m³
+                          </span>
+                          <span>
+                            Kuota Izin: {debitEval.monthlyQuotaM3} m³/bln
+                          </span>
+                        </div>
+                        <div className="h-2 w-full overflow-hidden rounded-full bg-slate-200">
+                          <div
+                            className={`h-full rounded-full ${
+                              debitEval.isExceeded
+                                ? "bg-rose-500"
+                                : debitEval.isNearLimit
+                                ? "bg-amber-500"
+                                : "bg-emerald-500"
+                            }`}
+                            style={{
+                              width: `${Math.min(
+                                100,
+                                debitEval.utilizationPct || 0
+                              )}%`,
+                            }}
+                          />
+                        </div>
+                      </div>
+                    )}
+                  </div>
                 </div>
 
-                <div className="mt-5 rounded-xl border border-slate-200 bg-slate-50/80 p-3.5 flex flex-wrap items-center justify-between gap-2">
+                <div className="rounded-xl border border-slate-200 bg-slate-50/80 p-3.5 flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2 text-xs text-slate-700">
                     <Calendar className="h-4 w-4 text-sky-600" />
                     <span>
@@ -504,19 +683,17 @@ export function WpDashboardClient() {
               </div>
             </div>
 
-            {/* Indicator Checklist & Action Cards */}
+            {/* Indicator Checklist */}
             <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs">
-              <div className="flex flex-wrap items-center justify-between gap-2 mb-5">
-                <div>
-                  <h2 className="text-base font-bold text-slate-900">
-                    Daftar Kewajiban & Rincian Skor ({data.score.indicators.length}{" "}
-                    Indikator)
-                  </h2>
-                  <p className="text-xs text-slate-500">
-                    Unggah laporan dan bukti untuk setiap indikator agar diverifikasi
-                    oleh Admin.
-                  </p>
-                </div>
+              <div className="mb-5">
+                <h2 className="text-base font-bold text-slate-900">
+                  Daftar Kewajiban &amp; Rincian Skor (
+                  {data.score.indicators.length} Indikator)
+                </h2>
+                <p className="text-xs text-slate-500">
+                  Unggah laporan dan bukti untuk setiap indikator agar
+                  diverifikasi oleh Admin AKUIFER.
+                </p>
               </div>
 
               <div className="grid gap-4 md:grid-cols-2">
@@ -529,21 +706,16 @@ export function WpDashboardClient() {
                       className="rounded-xl border border-slate-200 p-4 hover:border-sky-300 transition flex flex-col justify-between gap-3"
                     >
                       <div>
-                        <div className="flex items-start justify-between gap-2">
-                          <div>
-                            <div className="text-sm font-bold text-slate-900">
-                              {ind.label}
-                            </div>
-                            <div className="mt-1 flex items-center gap-2">
-                              <ReportStatusBadge status={ind.status} />
-                              <span className="text-xs font-semibold text-slate-500">
-                                Bobot: {ind.earnedScore} / {ind.maxScore} poin
-                              </span>
-                            </div>
-                          </div>
+                        <div className="text-sm font-bold text-slate-900">
+                          {ind.label}
+                        </div>
+                        <div className="mt-1 flex items-center gap-2">
+                          <ReportStatusBadge status={ind.status} />
+                          <span className="text-xs font-semibold text-slate-500">
+                            Bobot: {ind.earnedScore} / {ind.maxScore} poin
+                          </span>
                         </div>
 
-                        {/* Progress bar */}
                         <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
                           <div
                             className={`h-full rounded-full transition-all ${
@@ -618,7 +790,197 @@ export function WpDashboardClient() {
           </>
         )}
 
-        {/* TAB 2: RIWAYAT LAPORAN */}
+        {/* TAB 2: PETA CAT & SUMUR */}
+        {activeTab === "map" && (
+          <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs space-y-4">
+            <div>
+              <h2 className="text-base font-bold text-slate-900">
+                Peta Cekungan Air Tanah (CAT) &amp; Lokasi Sumur Usaha
+              </h2>
+              <p className="text-xs text-slate-500 mt-0.5">
+                Menampilkan zona Cekungan Air Tanah Provinsi Sulawesi Barat serta
+                posisi titik sumur usaha Anda. Anda dapat memperbarui koordinat
+                di menu Profil &amp; Izin.
+              </p>
+            </div>
+
+            <AkuiferMap
+              height="460px"
+              wells={[
+                {
+                  id: data.business.id,
+                  businessName: data.business.businessName,
+                  ownerName: data.business.ownerName,
+                  regency: data.business.regency,
+                  district: data.business.district,
+                  category: data.business.category,
+                  catZone: data.business.catZone,
+                  latitude: data.business.latitude,
+                  longitude: data.business.longitude,
+                  totalScore: data.score.totalScore,
+                  complianceLevel: data.score.complianceLevel,
+                  statusColor: data.score.statusColor,
+                  reasons: data.score.reasons,
+                  debitLabel: data.score.debitEvaluation.statusLabel,
+                },
+              ]}
+            />
+          </div>
+        )}
+
+        {/* TAB 3: FASILITASI (SIMULASI NPAT, KONSULTASI/KEBERATAN, PANDUAN) */}
+        {activeTab === "fasilitasi" && (
+          <div className="space-y-6">
+            {/* Layanan Konsultasi & Pengajuan Keberatan */}
+            <div className="grid gap-6 lg:grid-cols-12">
+              <div className="lg:col-span-5 rounded-2xl border border-slate-200 bg-white p-6 shadow-xs">
+                <h2 className="text-base font-bold text-slate-900">
+                  Layanan Konsultasi &amp; Pengajuan Keberatan
+                </h2>
+                <p className="text-xs text-slate-500 mt-0.5 mb-4">
+                  Sampaikan pertanyaan teknis perizinan/sumur resapan atau ajukan
+                  keberatan perhitungan debit/NPAT kepada Admin ESDM–Bapenda.
+                </p>
+
+                <form onSubmit={handleSubmitServiceRequest} className="space-y-3">
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">
+                      Jenis Layanan
+                    </label>
+                    <div className="grid grid-cols-2 gap-2">
+                      {(["KONSULTASI", "KEBERATAN"] as const).map((t) => (
+                        <button
+                          key={t}
+                          type="button"
+                          onClick={() => setReqType(t)}
+                          className={`rounded-xl border px-3 py-2 text-xs font-bold transition cursor-pointer ${
+                            reqType === t
+                              ? t === "KEBERATAN"
+                                ? "border-amber-500 bg-amber-50 text-amber-900"
+                                : "border-sky-600 bg-sky-50 text-sky-900"
+                              : "border-slate-200 text-slate-600"
+                          }`}
+                        >
+                          {t === "KONSULTASI"
+                            ? "Layanan Konsultasi"
+                            : "Pengajuan Keberatan"}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">
+                      Judul / Perihal *
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={reqSubject}
+                      onChange={(e) => setReqSubject(e.target.value)}
+                      placeholder={
+                        reqType === "KEBERATAN"
+                          ? "Misal: Keberatan selisih pembacaan debit bulan ini"
+                          : "Misal: Konsultasi perpanjangan SIPA & sumur resapan"
+                      }
+                      className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">
+                      Uraian Lengkap *
+                    </label>
+                    <textarea
+                      rows={3}
+                      required
+                      value={reqMessage}
+                      onChange={(e) => setReqMessage(e.target.value)}
+                      placeholder="Jelaskan detail pertanyaan atau dasar pengajuan keberatan Anda..."
+                      className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm"
+                    />
+                  </div>
+
+                  <button
+                    type="submit"
+                    disabled={submittingReq}
+                    className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-sky-700 px-4 py-2.5 text-xs font-semibold text-white hover:bg-sky-800 disabled:opacity-60 cursor-pointer"
+                  >
+                    <Send className="h-3.5 w-3.5" />
+                    {submittingReq ? "Mengirim..." : "Kirim Permohonan"}
+                  </button>
+                </form>
+              </div>
+
+              <div className="lg:col-span-7 rounded-2xl border border-slate-200 bg-white p-6 shadow-xs">
+                <h3 className="text-base font-bold text-slate-900 mb-1">
+                  Riwayat Konsultasi &amp; Keberatan ({serviceRequests.length})
+                </h3>
+                <p className="text-xs text-slate-500 mb-4">
+                  Pantau tanggapan resmi dari Admin AKUIFER Sulawesi Barat.
+                </p>
+
+                {serviceRequests.length === 0 ? (
+                  <div className="rounded-xl border border-dashed border-slate-300 py-10 text-center text-xs text-slate-500">
+                    Belum ada permohonan konsultasi atau keberatan yang dikirim.
+                  </div>
+                ) : (
+                  <div className="space-y-3 max-h-96 overflow-y-auto pr-1">
+                    {serviceRequests.map((sr) => (
+                      <div
+                        key={sr.id}
+                        className="rounded-xl border border-slate-200 p-3.5 text-xs space-y-2"
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex items-center gap-2">
+                            <span
+                              className={`rounded-md px-2 py-0.5 font-bold ${
+                                sr.type === "KEBERATAN"
+                                  ? "bg-amber-100 text-amber-800"
+                                  : "bg-sky-100 text-sky-800"
+                              }`}
+                            >
+                              {sr.type}
+                            </span>
+                            <span className="font-bold text-slate-900">
+                              {sr.subject}
+                            </span>
+                          </div>
+                          <span
+                            className={`rounded-full px-2.5 py-0.5 font-semibold ${
+                              sr.status === "RESOLVED"
+                                ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
+                                : sr.status === "IN_PROGRESS"
+                                ? "bg-sky-50 text-sky-700 border border-sky-200"
+                                : "bg-amber-50 text-amber-800 border border-amber-200"
+                            }`}
+                          >
+                            {sr.status === "RESOLVED"
+                              ? "Selesai"
+                              : sr.status === "IN_PROGRESS"
+                              ? "Diproses"
+                              : "Menunggu"}
+                          </span>
+                        </div>
+                        <p className="text-slate-600">{sr.message}</p>
+                        {sr.adminReply && (
+                          <div className="rounded-lg bg-emerald-50 border border-emerald-200 p-2.5 text-emerald-950">
+                            <strong>Tanggapan Admin:</strong> {sr.adminReply}
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* Simulasi NPAT + Panduan */}
+            <NpatSimulator />
+          </div>
+        )}
+
+        {/* TAB 4: RIWAYAT LAPORAN */}
         {activeTab === "history" && (
           <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs">
             <h2 className="text-base font-bold text-slate-900 mb-1">
@@ -631,8 +993,8 @@ export function WpDashboardClient() {
 
             {data.reports.length === 0 ? (
               <div className="rounded-xl border border-dashed border-slate-300 py-12 text-center text-sm text-slate-500">
-                Belum ada laporan yang dikirim. Mulai lapor dari menu Ringkasan &
-                Skor.
+                Belum ada laporan yang dikirim. Mulai lapor dari menu Kepatuhan
+                &amp; Skor.
               </div>
             ) : (
               <div className="overflow-x-auto">
@@ -700,15 +1062,15 @@ export function WpDashboardClient() {
           </div>
         )}
 
-        {/* TAB 3: PROFIL & IZIN USAHA */}
+        {/* TAB 5: PROFIL, IZIN & KOORDINAT SUMUR */}
         {activeTab === "profile" && (
           <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs max-w-3xl">
             <h2 className="text-base font-bold text-slate-900">
-              Profil Usaha & Masa Berlaku Izin
+              Profil Usaha, Masa Berlaku Izin &amp; Koordinat Sumur
             </h2>
             <p className="text-xs text-slate-500 mt-1 mb-6">
-              Perbarui informasi kontak, alamat usaha (Sulawesi Barat), atau
-              perpanjangan masa berlaku izin WP Anda.
+              Perbarui informasi kontak, alamat usaha (Sulawesi Barat), zona CAT,
+              koordinat sumur, atau perpanjangan masa berlaku izin Anda.
             </p>
 
             <form onSubmit={handleSaveProfile} className="space-y-4">
@@ -780,7 +1142,7 @@ export function WpDashboardClient() {
               <div className="rounded-xl border border-sky-200 bg-sky-50/40 p-4 space-y-3">
                 <div className="flex items-center gap-1.5 text-xs font-bold text-sky-900">
                   <MapPin className="h-4 w-4 text-sky-600" />
-                  Alamat Usaha — Provinsi {SULBAR_PROVINCE}
+                  Alamat &amp; Lokasi Sumur — Provinsi {SULBAR_PROVINCE}
                 </div>
                 <div className="grid gap-3 sm:grid-cols-2">
                   <div>
@@ -845,6 +1207,63 @@ export function WpDashboardClient() {
                     }
                     className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm"
                   />
+                </div>
+                <div className="grid gap-3 sm:grid-cols-3">
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">
+                      Zona CAT
+                    </label>
+                    <select
+                      value={profileForm.catZone}
+                      onChange={(e) =>
+                        setProfileForm({
+                          ...profileForm,
+                          catZone: e.target.value,
+                        })
+                      }
+                      className="w-full rounded-xl border border-slate-300 bg-white px-2.5 py-2 text-xs"
+                    >
+                      {CAT_ZONE_OPTIONS.map((z) => (
+                        <option key={z} value={z}>
+                          {z}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">
+                      Latitude Sumur
+                    </label>
+                    <input
+                      type="number"
+                      step="0.0001"
+                      value={profileForm.latitude}
+                      onChange={(e) =>
+                        setProfileForm({
+                          ...profileForm,
+                          latitude: e.target.value,
+                        })
+                      }
+                      className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">
+                      Longitude Sumur
+                    </label>
+                    <input
+                      type="number"
+                      step="0.0001"
+                      value={profileForm.longitude}
+                      onChange={(e) =>
+                        setProfileForm({
+                          ...profileForm,
+                          longitude: e.target.value,
+                        })
+                      }
+                      className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs"
+                    />
+                  </div>
                 </div>
               </div>
 
@@ -946,7 +1365,7 @@ export function WpDashboardClient() {
           onSuccess={() => {
             setModalIndicator(null);
             showToastMessage(
-              "Laporan berhasil dikirim! Menunggu verifikasi dari Admin."
+              "Laporan berhasil dikirim! Menunggu verifikasi dari Admin AKUIFER."
             );
             loadDashboard();
           }}

@@ -1,9 +1,10 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
+import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import {
-  ShieldCheck,
+  Droplets,
   LogOut,
   Users,
   BarChart3,
@@ -20,6 +21,10 @@ import {
   FileCheck2,
   MessageCircle,
   X,
+  HandHelping,
+  ClipboardCheck,
+  Printer,
+  Send,
 } from "lucide-react";
 import {
   ComplianceLevelBadge,
@@ -27,6 +32,7 @@ import {
   ReportStatusBadge,
 } from "@/components/ComplianceBadge";
 import { WpDetailModal } from "@/components/admin/WpDetailModal";
+import { NpatSimulator } from "@/components/NpatSimulator";
 import {
   formatDateID,
   INDICATORS_OVER_10,
@@ -34,6 +40,11 @@ import {
   type ComplianceScoreResult,
 } from "@/lib/scoring";
 import { REGENCY_LIST } from "@/lib/sulbar-regions";
+
+const AkuiferMap = dynamic(
+  () => import("@/components/AkuiferMap").then((m) => m.AkuiferMap),
+  { ssr: false }
+);
 
 interface WpRecapItem {
   id: string;
@@ -51,6 +62,9 @@ interface WpRecapItem {
   permitDebitM3PerDay: number | null;
   permitDate: string;
   permitExpiryDate: string;
+  latitude: number | null;
+  longitude: number | null;
+  catZone: string | null;
   score: ComplianceScoreResult;
   pendingReportsCount: number;
   totalReportsCount: number;
@@ -65,13 +79,18 @@ interface AdminOverviewData {
     under10Count: number;
     averageScore: number;
     pendingReportsTotal: number;
+    openServiceRequestsTotal: number;
     expiringSoonCount: number;
     expiredCount: number;
+    debitExceededCount: number;
     complianceDistribution: Record<string, number>;
     byRegency: Array<{
       regency: string;
       count: number;
       averageScore: number;
+      patuhCount: number;
+      warningCount: number;
+      redCount: number;
       warningPermits: number;
     }>;
   };
@@ -101,18 +120,84 @@ interface AdminReportRow {
   };
 }
 
+interface AdminServiceRow {
+  id: string;
+  type: "KONSULTASI" | "KEBERATAN";
+  subject: string;
+  message: string;
+  status: "OPEN" | "IN_PROGRESS" | "RESOLVED";
+  adminReply: string | null;
+  createdAt: string;
+  business: {
+    id: string;
+    businessName: string;
+    ownerName: string;
+    regency: string;
+    user: { phone: string; email: string };
+  };
+}
+
+interface EvaluationData {
+  quarter: number;
+  year: number;
+  quarterMonths: number[];
+  summary: {
+    totalWP: number;
+    patuhCount: number;
+    peringatanCount: number;
+    tidakPatuhCount: number;
+    exceededCount: number;
+    totalQuarterlyDebitM3: number;
+    totalQuarterlyQuotaM3: number;
+    totalQuarterlyTaxRp: number;
+  };
+  rows: Array<{
+    id: string;
+    businessName: string;
+    ownerName: string;
+    regency: string;
+    catZone: string | null;
+    category: string;
+    phone: string;
+    permitNumber: string | null;
+    permitDebitM3PerDay: number | null;
+    monthlyQuotaM3: number | null;
+    reportedDebitM3: number | null;
+    utilizationPct: number | null;
+    debitStatusLabel: string;
+    isDebitExceeded: boolean;
+    quarterlyDebitM3: number;
+    quarterlyQuotaM3: number | null;
+    quarterlyTaxRp: number;
+    totalScore: number;
+    complianceLevel: "Patuh" | "Peringatan" | "Tidak Patuh";
+    statusColor: "green" | "yellow" | "red";
+    reasons: string[];
+    recommendations: string[];
+  }>;
+}
+
 const CURRENT_YEAR = new Date().getFullYear();
+
+function formatRp(val: number): string {
+  return "Rp " + new Intl.NumberFormat("id-ID").format(val);
+}
 
 export function AdminDashboardClient({ adminName }: { adminName: string }) {
   const router = useRouter();
   const [month, setMonth] = useState(new Date().getMonth() + 1);
   const [year, setYear] = useState(CURRENT_YEAR);
+  const [quarter, setQuarter] = useState(
+    Math.floor(new Date().getMonth() / 3) + 1
+  );
   const [activeTab, setActiveTab] = useState<
-    "overview" | "recap" | "verify" | "permits"
+    "overview" | "recap" | "verify" | "permits" | "fasilitasi" | "evaluasi"
   >("overview");
 
   const [overview, setOverview] = useState<AdminOverviewData | null>(null);
   const [reports, setReports] = useState<AdminReportRow[]>([]);
+  const [serviceRows, setServiceRows] = useState<AdminServiceRow[]>([]);
+  const [evaluation, setEvaluation] = useState<EvaluationData | null>(null);
   const [loading, setLoading] = useState(true);
   const [toast, setToast] = useState<string | null>(null);
   const [lastWaAction, setLastWaAction] = useState<{
@@ -140,6 +225,10 @@ export function AdminDashboardClient({ adminName }: { adminName: string }) {
     null
   );
 
+  // Reply state for Fasilitasi
+  const [replyText, setReplyText] = useState<Record<string, string>>({});
+  const [replyingId, setReplyingId] = useState<string | null>(null);
+
   // Detail modal
   const [selectedWpId, setSelectedWpId] = useState<string | null>(null);
 
@@ -151,11 +240,15 @@ export function AdminDashboardClient({ adminName }: { adminName: string }) {
   const loadData = useCallback(async () => {
     setLoading(true);
     try {
-      const [ovRes, repRes] = await Promise.all([
+      const [ovRes, repRes, svcRes, evalRes] = await Promise.all([
         fetch(`/api/admin/overview?month=${month}&year=${year}`, {
           cache: "no-store",
         }),
         fetch(`/api/admin/reports?status=${reportStatusFilter}`, {
+          cache: "no-store",
+        }),
+        fetch("/api/admin/services", { cache: "no-store" }),
+        fetch(`/api/admin/evaluation?quarter=${quarter}&year=${year}`, {
           cache: "no-store",
         }),
       ]);
@@ -165,14 +258,20 @@ export function AdminDashboardClient({ adminName }: { adminName: string }) {
         return;
       }
 
-      const ovJson = await ovRes.json();
+      setOverview(await ovRes.json());
       const repJson = await repRes.json();
-      setOverview(ovJson);
       setReports(repJson.reports || []);
+      if (svcRes.ok) {
+        const svcJson = await svcRes.json();
+        setServiceRows(svcJson.requests || []);
+      }
+      if (evalRes.ok) {
+        setEvaluation(await evalRes.json());
+      }
     } finally {
       setLoading(false);
     }
-  }, [month, year, reportStatusFilter, router]);
+  }, [month, year, quarter, reportStatusFilter, router]);
 
   useEffect(() => {
     loadData();
@@ -190,7 +289,9 @@ export function AdminDashboardClient({ adminName }: { adminName: string }) {
   ) {
     const notes = (decisionNotes[reportId] || "").trim();
     if (status === "REJECTED" && !notes) {
-      showToast("Mohon tuliskan alasan penolakan pada kolom catatan terlebih dahulu.");
+      showToast(
+        "Mohon tuliskan alasan penolakan pada kolom catatan terlebih dahulu."
+      );
       return;
     }
 
@@ -281,6 +382,34 @@ export function AdminDashboardClient({ adminName }: { adminName: string }) {
     }
   }
 
+  async function handleReplyService(
+    id: string,
+    status: "IN_PROGRESS" | "RESOLVED"
+  ) {
+    const text = (replyText[id] || "").trim();
+    if (!text) {
+      showToast("Mohon isi tanggapan Admin terlebih dahulu.");
+      return;
+    }
+    setReplyingId(id);
+    try {
+      const res = await fetch("/api/admin/services", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id, status, adminReply: text }),
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        showToast(json.error || "Gagal mengirim tanggapan.");
+      } else {
+        showToast(json.message);
+        await loadData();
+      }
+    } finally {
+      setReplyingId(null);
+    }
+  }
+
   const filteredWp = useMemo(() => {
     if (!overview) return [];
     const q = searchQuery.toLowerCase().trim();
@@ -291,46 +420,15 @@ export function AdminDashboardClient({ adminName }: { adminName: string }) {
       if (filterLevel !== "ALL" && w.score.complianceLevel !== filterLevel)
         return false;
       if (q) {
-        const hay = `${w.businessName} ${w.ownerName} ${w.regency} ${w.email} ${w.phone} ${w.permitNumber || ""}`.toLowerCase();
+        const hay =
+          `${w.businessName} ${w.ownerName} ${w.regency} ${w.catZone || ""} ${w.email} ${w.phone} ${w.permitNumber || ""}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
     });
   }, [overview, searchQuery, filterRegency, filterCategory, filterLevel]);
 
-  function handleExportCsv() {
-    if (!filteredWp.length) return;
-    const headers = [
-      "Nama Usaha",
-      "Pemilik",
-      "Kabupaten (Sulbar)",
-      "Kecamatan",
-      "Kategori",
-      "No. Izin",
-      "Tanggal Izin",
-      "Masa Berlaku Izin",
-      "Status Izin",
-      "Skor Kepatuhan",
-      "Tingkat Kepatuhan",
-      "Email",
-      "No. HP",
-    ];
-    const rows = filteredWp.map((w) => [
-      w.businessName,
-      w.ownerName,
-      w.regency,
-      w.district,
-      w.category === "OVER_10" ? "> 10 m3/hari" : "<= 10 m3/hari",
-      w.permitNumber || "-",
-      formatDateID(w.permitDate),
-      formatDateID(w.permitExpiryDate),
-      w.score.permitEvaluation.label,
-      String(w.score.totalScore),
-      w.score.complianceLevel,
-      w.email,
-      w.phone,
-    ]);
-
+  function downloadCsv(filename: string, headers: string[], rows: string[][]) {
     const csvContent =
       "\uFEFF" +
       [headers, ...rows]
@@ -338,14 +436,87 @@ export function AdminDashboardClient({ adminName }: { adminName: string }) {
           row.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(",")
         )
         .join("\n");
-
     const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `Rekap-Kepatuhan-WP-Air-Tanah-Sulbar-${MONTH_NAMES_ID[month - 1]}-${year}.csv`;
+    a.download = filename;
     a.click();
     URL.revokeObjectURL(url);
+  }
+
+  function handleExportRecapCsv() {
+    if (!filteredWp.length) return;
+    downloadCsv(
+      `AKUIFER-Rekap-Kepatuhan-${MONTH_NAMES_ID[month - 1]}-${year}.csv`,
+      [
+        "Nama Usaha",
+        "Pemilik",
+        "Kabupaten",
+        "Zona CAT",
+        "Kategori",
+        "No. Izin",
+        "Masa Berlaku Izin",
+        "Debit vs Izin",
+        "Skor",
+        "Status Kepatuhan",
+        "Alasan Kepatuhan",
+        "Rekomendasi Tindak Lanjut",
+        "No. HP",
+      ],
+      filteredWp.map((w) => [
+        w.businessName,
+        w.ownerName,
+        w.regency,
+        w.catZone || "-",
+        w.category === "OVER_10" ? "> 10 m3/hari" : "<= 10 m3/hari",
+        w.permitNumber || "-",
+        formatDateID(w.permitExpiryDate),
+        w.score.debitEvaluation.statusLabel,
+        String(w.score.totalScore),
+        w.score.complianceLevel,
+        w.score.reasons.join("; "),
+        w.score.recommendations.join("; "),
+        w.phone,
+      ])
+    );
+  }
+
+  function handleExportQuarterlyCsv() {
+    if (!evaluation) return;
+    downloadCsv(
+      `AKUIFER-Laporan-Triwulan-Q${evaluation.quarter}-${evaluation.year}-ESDM-Bapenda.csv`,
+      [
+        "Nama Usaha",
+        "Pemilik",
+        "Kabupaten",
+        "Zona CAT",
+        "No. Izin",
+        "Kuota Izin Bulanan (m3)",
+        "Realisasi Debit Triwulan (m3)",
+        "Evaluasi Debit vs Izin",
+        "Realisasi NPAT/Pajak Triwulan (Rp)",
+        "Skor",
+        "Status Kepatuhan",
+        "Alasan",
+        "Rekomendasi Tindak Lanjut",
+      ],
+      evaluation.rows.map((r) => [
+        r.businessName,
+        r.ownerName,
+        r.regency,
+        r.catZone || "-",
+        r.permitNumber || "-",
+        String(r.monthlyQuotaM3 ?? "-"),
+        String(r.quarterlyDebitM3),
+        r.debitStatusLabel,
+        String(r.quarterlyTaxRp),
+        String(r.totalScore),
+        r.complianceLevel,
+        r.reasons.join("; "),
+        r.recommendations.join("; "),
+      ])
+    );
   }
 
   if (loading && !overview) {
@@ -353,7 +524,7 @@ export function AdminDashboardClient({ adminName }: { adminName: string }) {
       <div className="min-h-screen flex items-center justify-center bg-slate-50">
         <div className="flex items-center gap-2.5 text-sm font-medium text-slate-600">
           <RefreshCw className="h-4 w-4 animate-spin text-sky-600" />
-          Memuat Dashboard Admin...
+          Memuat Dashboard Admin AKUIFER...
         </div>
       </div>
     );
@@ -364,22 +535,31 @@ export function AdminDashboardClient({ adminName }: { adminName: string }) {
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col">
       {/* Header */}
-      <header className="sticky top-0 z-30 border-b border-slate-200 bg-slate-900 text-white">
+      <header className="sticky top-0 z-30 border-b border-slate-200 bg-slate-900 text-white print:hidden">
         <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-3.5 sm:px-6">
           <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-sky-500/20 border border-sky-400/30 text-sky-300">
-              <ShieldCheck className="h-5 w-5" />
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-sky-500 to-teal-500 text-white shadow-sm">
+              <Droplets className="h-5 w-5" />
             </div>
             <div>
-              <div className="text-sm font-bold tracking-tight">
-                Admin — SI-PATUH Air Tanah Sulbar
+              <div className="flex items-center gap-2">
+                <span className="text-sm font-extrabold tracking-tight">
+                  AKUIFER
+                </span>
+                <span className="rounded-md bg-sky-500/20 border border-sky-400/30 px-2 py-0.5 text-[10px] font-bold text-sky-200">
+                  ADMIN ESDM–BAPENDA
+                </span>
               </div>
-              <div className="text-xs text-slate-400">{adminName}</div>
+              <div className="text-xs text-slate-400">
+                {adminName} •{" "}
+                <span className="italic text-teal-300">
+                  Patuh, Mudah, Terjaga
+                </span>
+              </div>
             </div>
           </div>
 
           <div className="flex items-center gap-2.5">
-            {/* Period Picker */}
             <div className="hidden sm:flex items-center gap-1.5 rounded-xl bg-slate-800 border border-slate-700 px-2.5 py-1.5">
               <select
                 value={month}
@@ -420,23 +600,34 @@ export function AdminDashboardClient({ adminName }: { adminName: string }) {
         <div className="bg-white text-slate-700 border-t border-slate-200">
           <div className="mx-auto flex max-w-7xl gap-1 overflow-x-auto px-4 sm:px-6">
             {[
-              { id: "overview", label: "Ringkasan Sulbar", icon: BarChart3 },
+              { id: "overview", label: "Dashboard & Peta CAT", icon: BarChart3 },
               {
                 id: "recap",
-                label: `Rekap Nilai WP (${overview.stats.totalWP})`,
+                label: `Kepatuhan (${overview.stats.totalWP})`,
                 icon: Users,
               },
               {
                 id: "verify",
-                label: "Verifikasi Laporan",
+                label: "Verifikasi",
                 icon: FileCheck2,
                 badge: overview.stats.pendingReportsTotal,
               },
               {
                 id: "permits",
-                label: "Peringatan Izin ≤ 6 Bln",
+                label: "Izin ≤ 6 Bln",
                 icon: AlertTriangle,
                 badge: overview.permitWarnings.length,
+              },
+              {
+                id: "fasilitasi",
+                label: "Fasilitasi",
+                icon: HandHelping,
+                badge: overview.stats.openServiceRequestsTotal,
+              },
+              {
+                id: "evaluasi",
+                label: "Evaluasi & Triwulan",
+                icon: ClipboardCheck,
               },
             ].map((t) => {
               const Icon = t.icon;
@@ -447,10 +638,16 @@ export function AdminDashboardClient({ adminName }: { adminName: string }) {
                   type="button"
                   onClick={() =>
                     setActiveTab(
-                      t.id as "overview" | "recap" | "verify" | "permits"
+                      t.id as
+                        | "overview"
+                        | "recap"
+                        | "verify"
+                        | "permits"
+                        | "fasilitasi"
+                        | "evaluasi"
                     )
                   }
-                  className={`inline-flex items-center gap-2 whitespace-nowrap border-b-2 px-4 py-3 text-sm font-semibold transition cursor-pointer ${
+                  className={`inline-flex items-center gap-2 whitespace-nowrap border-b-2 px-3.5 py-3 text-xs sm:text-sm font-semibold transition cursor-pointer ${
                     active
                       ? "border-sky-700 text-sky-700"
                       : "border-transparent text-slate-500 hover:text-slate-800"
@@ -460,7 +657,7 @@ export function AdminDashboardClient({ adminName }: { adminName: string }) {
                   {t.label}
                   {typeof t.badge === "number" && t.badge > 0 && (
                     <span
-                      className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${
+                      className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${
                         t.id === "permits"
                           ? "bg-rose-100 text-rose-700"
                           : "bg-amber-100 text-amber-800"
@@ -478,13 +675,13 @@ export function AdminDashboardClient({ adminName }: { adminName: string }) {
 
       <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6 space-y-6">
         {toast && (
-          <div className="rounded-xl border border-sky-200 bg-sky-50 px-4 py-3 text-sm font-medium text-sky-900 shadow-xs">
+          <div className="rounded-xl border border-sky-200 bg-sky-50 px-4 py-3 text-sm font-medium text-sky-900 shadow-xs print:hidden">
             {toast}
           </div>
         )}
 
         {lastWaAction && (
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs text-emerald-900 shadow-xs">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs text-emerald-900 shadow-xs print:hidden">
             <div className="flex items-center gap-2 font-medium">
               <MessageCircle className="h-4.5 w-4.5 text-emerald-600 shrink-0" />
               <span>{lastWaAction.label}</span>
@@ -527,66 +724,29 @@ export function AdminDashboardClient({ adminName }: { adminName: string }) {
           </div>
         )}
 
-        {/* Mobile Period Picker */}
-        <div className="flex sm:hidden items-center justify-between rounded-xl border border-slate-200 bg-white px-3.5 py-2.5">
-          <span className="text-xs font-semibold text-slate-600">Periode:</span>
-          <div className="flex items-center gap-2">
-            <select
-              value={month}
-              onChange={(e) => setMonth(Number(e.target.value))}
-              className="rounded-lg border border-slate-300 px-2 py-1 text-xs font-semibold"
-            >
-              {MONTH_NAMES_ID.map((m, idx) => (
-                <option key={m} value={idx + 1}>
-                  {m}
-                </option>
-              ))}
-            </select>
-            <select
-              value={year}
-              onChange={(e) => setYear(Number(e.target.value))}
-              className="rounded-lg border border-slate-300 px-2 py-1 text-xs font-semibold"
-            >
-              {[CURRENT_YEAR - 1, CURRENT_YEAR, CURRENT_YEAR + 1].map((y) => (
-                <option key={y} value={y}>
-                  {y}
-                </option>
-              ))}
-            </select>
-          </div>
-        </div>
-
         {/* KPI Cards */}
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 print:hidden">
           <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
             <div className="flex items-center justify-between">
               <span className="text-xs font-semibold text-slate-500">
-                Total WP Terdaftar
+                Status Kepatuhan (3 Warna)
               </span>
               <Users className="h-4.5 w-4.5 text-sky-600" />
             </div>
-            <div className="mt-2 text-3xl font-extrabold text-slate-900">
-              {overview.stats.totalWP}
-            </div>
-            <div className="mt-1.5 text-xs text-slate-500">
-              &gt;10 m³: <strong>{overview.stats.over10Count}</strong> • ≤10 m³:{" "}
-              <strong>{overview.stats.under10Count}</strong>
-            </div>
-          </div>
-
-          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-slate-500">
-                Rata-rata Skor Kepatuhan
+            <div className="mt-2 flex items-center gap-3 text-sm font-extrabold">
+              <span className="text-emerald-600">
+                ● {overview.stats.complianceDistribution["Patuh"] || 0} Patuh
               </span>
-              <BarChart3 className="h-4.5 w-4.5 text-emerald-600" />
-            </div>
-            <div className="mt-2 text-3xl font-extrabold text-slate-900">
-              {overview.stats.averageScore}
-              <span className="text-sm font-medium text-slate-400"> /100</span>
+              <span className="text-amber-600">
+                ● {overview.stats.complianceDistribution["Peringatan"] || 0}
+              </span>
+              <span className="text-rose-600">
+                ● {overview.stats.complianceDistribution["Tidak Patuh"] || 0}
+              </span>
             </div>
             <div className="mt-1.5 text-xs text-slate-500">
-              Periode {MONTH_NAMES_ID[month - 1]} {year}
+              Total <strong>{overview.stats.totalWP}</strong> pelaku usaha •
+              Rata-rata skor <strong>{overview.stats.averageScore}</strong>
             </div>
           </div>
 
@@ -596,7 +756,7 @@ export function AdminDashboardClient({ adminName }: { adminName: string }) {
           >
             <div className="flex items-center justify-between">
               <span className="text-xs font-semibold text-slate-500">
-                Menunggu Verifikasi
+                Laporan Menunggu Verifikasi
               </span>
               <Clock className="h-4.5 w-4.5 text-amber-600" />
             </div>
@@ -604,7 +764,7 @@ export function AdminDashboardClient({ adminName }: { adminName: string }) {
               {overview.stats.pendingReportsTotal}
             </div>
             <div className="mt-1.5 text-xs text-slate-500">
-              Klik untuk memverifikasi laporan masuk
+              Klik untuk memverifikasi bukti WP
             </div>
           </div>
 
@@ -614,7 +774,7 @@ export function AdminDashboardClient({ adminName }: { adminName: string }) {
           >
             <div className="flex items-center justify-between">
               <span className="text-xs font-semibold text-slate-500">
-                Izin ≤ 6 Bulan / Kadaluarsa
+                Izin ≤ 6 Bln / Mati &amp; Over-Debit
               </span>
               <AlertTriangle className="h-4.5 w-4.5 text-rose-600" />
             </div>
@@ -623,157 +783,205 @@ export function AdminDashboardClient({ adminName }: { adminName: string }) {
             </div>
             <div className="mt-1.5 text-xs text-slate-500">
               ≤6 Bln: <strong>{overview.stats.expiringSoonCount}</strong> •
-              Kadaluarsa: <strong>{overview.stats.expiredCount}</strong>
+              Mati: <strong>{overview.stats.expiredCount}</strong> • Over-debit:{" "}
+              <strong>{overview.stats.debitExceededCount}</strong>
+            </div>
+          </div>
+
+          <div
+            onClick={() => setActiveTab("fasilitasi")}
+            className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs hover:border-sky-300 transition cursor-pointer"
+          >
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-semibold text-slate-500">
+                Konsultasi &amp; Keberatan Aktif
+              </span>
+              <HandHelping className="h-4.5 w-4.5 text-teal-600" />
+            </div>
+            <div className="mt-2 text-3xl font-extrabold text-teal-700">
+              {overview.stats.openServiceRequestsTotal}
+            </div>
+            <div className="mt-1.5 text-xs text-slate-500">
+              Layanan fasilitasi pelaku usaha
             </div>
           </div>
         </div>
 
-        {/* TAB 1: OVERVIEW */}
+        {/* TAB 1: DASHBOARD & PETA CAT */}
         {activeTab === "overview" && (
-          <div className="grid gap-6 lg:grid-cols-12">
-            {/* Distribusi Kepatuhan */}
-            <div className="lg:col-span-5 rounded-2xl border border-slate-200 bg-white p-6 shadow-xs">
-              <h2 className="text-base font-bold text-slate-900">
-                Distribusi Tingkat Kepatuhan WP
-              </h2>
-              <p className="text-xs text-slate-500 mt-0.5 mb-5">
-                Sebaran predikat kepatuhan pengusaha air tanah bulan{" "}
-                {MONTH_NAMES_ID[month - 1]} {year}
-              </p>
-
-              <div className="space-y-4">
-                {[
-                  {
-                    label: "Sangat Patuh",
-                    range: "85 – 100",
-                    bar: "bg-emerald-500",
-                    badge: "text-emerald-700 bg-emerald-50",
-                  },
-                  {
-                    label: "Patuh",
-                    range: "70 – 84",
-                    bar: "bg-sky-500",
-                    badge: "text-sky-700 bg-sky-50",
-                  },
-                  {
-                    label: "Cukup Patuh",
-                    range: "50 – 69",
-                    bar: "bg-amber-500",
-                    badge: "text-amber-700 bg-amber-50",
-                  },
-                  {
-                    label: "Tidak Patuh",
-                    range: "< 50",
-                    bar: "bg-rose-500",
-                    badge: "text-rose-700 bg-rose-50",
-                  },
-                ].map((tier) => {
-                  const count =
-                    overview.stats.complianceDistribution[tier.label] || 0;
-                  const pct =
-                    overview.stats.totalWP > 0
-                      ? Math.round((count / overview.stats.totalWP) * 100)
-                      : 0;
-                  return (
-                    <div key={tier.label}>
-                      <div className="flex items-center justify-between text-xs mb-1.5">
-                        <span className="font-bold text-slate-800">
-                          {tier.label}{" "}
-                          <span className="font-normal text-slate-400">
-                            ({tier.range})
-                          </span>
-                        </span>
-                        <span
-                          className={`rounded-md px-2 py-0.5 font-bold ${tier.badge}`}
-                        >
-                          {count} WP ({pct}%)
-                        </span>
-                      </div>
-                      <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-100">
-                        <div
-                          className={`h-full rounded-full ${tier.bar} transition-all duration-500`}
-                          style={{ width: `${pct}%` }}
-                        />
-                      </div>
-                    </div>
-                  );
-                })}
+          <div className="space-y-6">
+            {/* Peta CAT & Sebaran Sumur */}
+            <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs space-y-4">
+              <div>
+                <h2 className="text-base font-bold text-slate-900">
+                  Peta Cekungan Air Tanah (CAT) &amp; Sebaran Sumur Sulawesi
+                  Barat
+                </h2>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Klik titik sumur untuk melihat status kepatuhan
+                  (Hijau/Kuning/Merah), alasan pelanggaran, dan detail pelaku
+                  usaha.
+                </p>
               </div>
+              <AkuiferMap
+                height="440px"
+                wells={overview.wpRecap.map((w) => ({
+                  id: w.id,
+                  businessName: w.businessName,
+                  ownerName: w.ownerName,
+                  regency: w.regency,
+                  district: w.district,
+                  category: w.category,
+                  catZone: w.catZone,
+                  latitude: w.latitude,
+                  longitude: w.longitude,
+                  totalScore: w.score.totalScore,
+                  complianceLevel: w.score.complianceLevel,
+                  statusColor: w.score.statusColor,
+                  reasons: w.score.reasons,
+                  debitLabel: w.score.debitEvaluation.statusLabel,
+                }))}
+                onSelectWell={(id) => setSelectedWpId(id)}
+              />
             </div>
 
-            {/* Statistik per Kabupaten di Sulawesi Barat */}
-            <div className="lg:col-span-7 rounded-2xl border border-slate-200 bg-white p-6 shadow-xs">
-              <div className="flex items-center justify-between mb-5">
-                <div>
-                  <h2 className="text-base font-bold text-slate-900">
-                    Rekapitulasi per Kabupaten — Provinsi Sulawesi Barat
-                  </h2>
-                  <p className="text-xs text-slate-500 mt-0.5">
-                    Jumlah WP, rata-rata skor kepatuhan, dan peringatan izin per
-                    wilayah
-                  </p>
+            <div className="grid gap-6 lg:grid-cols-12">
+              {/* Distribusi 3 Warna */}
+              <div className="lg:col-span-5 rounded-2xl border border-slate-200 bg-white p-6 shadow-xs">
+                <h2 className="text-base font-bold text-slate-900">
+                  Sebaran Status Kepatuhan (Hijau / Kuning / Merah)
+                </h2>
+                <p className="text-xs text-slate-500 mt-0.5 mb-5">
+                  Periode {MONTH_NAMES_ID[month - 1]} {year}
+                </p>
+
+                <div className="space-y-4">
+                  {[
+                    {
+                      label: "Patuh",
+                      desc: "Hijau — Skor ≥ 80, izin aktif, NPAT & meter air patuh",
+                      bar: "bg-emerald-500",
+                      badge: "text-emerald-700 bg-emerald-50",
+                    },
+                    {
+                      label: "Peringatan",
+                      desc: "Kuning — Skor 50–79, izin ≤ 6 bln, atau ada catatan",
+                      bar: "bg-amber-500",
+                      badge: "text-amber-800 bg-amber-50",
+                    },
+                    {
+                      label: "Tidak Patuh",
+                      desc: "Merah — Skor < 50, izin mati, debit > izin, atau tunggakan NPAT",
+                      bar: "bg-rose-500",
+                      badge: "text-rose-700 bg-rose-50",
+                    },
+                  ].map((tier) => {
+                    const count =
+                      overview.stats.complianceDistribution[tier.label] || 0;
+                    const pct =
+                      overview.stats.totalWP > 0
+                        ? Math.round((count / overview.stats.totalWP) * 100)
+                        : 0;
+                    return (
+                      <div key={tier.label}>
+                        <div className="flex items-center justify-between text-xs mb-1">
+                          <span className="font-bold text-slate-800">
+                            {tier.label}
+                          </span>
+                          <span
+                            className={`rounded-md px-2 py-0.5 font-bold ${tier.badge}`}
+                          >
+                            {count} WP ({pct}%)
+                          </span>
+                        </div>
+                        <p className="text-[11px] text-slate-500 mb-1.5">
+                          {tier.desc}
+                        </p>
+                        <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-100">
+                          <div
+                            className={`h-full rounded-full ${tier.bar} transition-all duration-500`}
+                            style={{ width: `${pct}%` }}
+                          />
+                        </div>
+                      </div>
+                    );
+                  })}
                 </div>
-                <MapPin className="h-5 w-5 text-sky-600" />
               </div>
 
-              <div className="grid gap-3 sm:grid-cols-2">
-                {overview.stats.byRegency.map((reg) => (
-                  <div
-                    key={reg.regency}
-                    onClick={() => {
-                      setFilterRegency(reg.regency);
-                      setActiveTab("recap");
-                    }}
-                    className="rounded-xl border border-slate-200 p-4 hover:border-sky-300 hover:bg-sky-50/30 transition cursor-pointer"
-                  >
-                    <div className="flex items-center justify-between">
-                      <span className="text-sm font-bold text-slate-900">
-                        {reg.regency}
-                      </span>
-                      <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-bold text-slate-700">
-                        {reg.count} WP
-                      </span>
-                    </div>
-                    <div className="mt-3 flex items-center justify-between text-xs">
-                      <span className="text-slate-500">
-                        Rata-rata Skor:{" "}
-                        <strong className="text-slate-900">
-                          {reg.averageScore}
-                        </strong>
-                      </span>
-                      {reg.warningPermits > 0 ? (
-                        <span className="font-semibold text-amber-700">
-                          {reg.warningPermits} izin perhatian
-                        </span>
-                      ) : (
-                        <span className="text-emerald-700 font-medium">
-                          Izin aman
-                        </span>
-                      )}
-                    </div>
+              {/* Statistik per Kabupaten */}
+              <div className="lg:col-span-7 rounded-2xl border border-slate-200 bg-white p-6 shadow-xs">
+                <div className="flex items-center justify-between mb-5">
+                  <div>
+                    <h2 className="text-base font-bold text-slate-900">
+                      Rekapitulasi per Kabupaten — Provinsi Sulawesi Barat
+                    </h2>
+                    <p className="text-xs text-slate-500 mt-0.5">
+                      Klik kabupaten untuk menyaring daftar pelaku usaha
+                    </p>
                   </div>
-                ))}
+                  <MapPin className="h-5 w-5 text-sky-600" />
+                </div>
+
+                <div className="grid gap-3 sm:grid-cols-2">
+                  {overview.stats.byRegency.map((reg) => (
+                    <div
+                      key={reg.regency}
+                      onClick={() => {
+                        setFilterRegency(reg.regency);
+                        setActiveTab("recap");
+                      }}
+                      className="rounded-xl border border-slate-200 p-4 hover:border-sky-300 hover:bg-sky-50/30 transition cursor-pointer"
+                    >
+                      <div className="flex items-center justify-between">
+                        <span className="text-sm font-bold text-slate-900">
+                          {reg.regency}
+                        </span>
+                        <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-bold text-slate-700">
+                          {reg.count} WP
+                        </span>
+                      </div>
+                      <div className="mt-2.5 flex items-center justify-between text-xs">
+                        <span className="text-slate-500">
+                          Skor:{" "}
+                          <strong className="text-slate-900">
+                            {reg.averageScore}
+                          </strong>
+                        </span>
+                        <div className="flex items-center gap-2 font-bold">
+                          <span className="text-emerald-600">
+                            ●{reg.patuhCount}
+                          </span>
+                          <span className="text-amber-600">
+                            ●{reg.warningCount}
+                          </span>
+                          <span className="text-rose-600">●{reg.redCount}</span>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
               </div>
             </div>
           </div>
         )}
 
-        {/* TAB 2: REKAP NILAI WP */}
+        {/* TAB 2: KEPATUHAN SEMUA PELAKU USAHA */}
         {activeTab === "recap" && (
           <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs space-y-5">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h2 className="text-base font-bold text-slate-900">
-                  Rekapitulasi Skor & Tingkat Kepatuhan Semua Pengusaha
+                  Status Kepatuhan Pelaku Usaha &amp; Alasan Rinci
                 </h2>
                 <p className="text-xs text-slate-500">
                   Menampilkan {filteredWp.length} dari {overview.stats.totalWP}{" "}
-                  Wajib Pajak di Sulawesi Barat
+                  pelaku usaha air tanah Sulawesi Barat
                 </p>
               </div>
               <button
                 type="button"
-                onClick={handleExportCsv}
+                onClick={handleExportRecapCsv}
                 className="inline-flex items-center gap-2 rounded-xl bg-emerald-700 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-800 transition cursor-pointer"
               >
                 <Download className="h-4 w-4" />
@@ -781,7 +989,6 @@ export function AdminDashboardClient({ adminName }: { adminName: string }) {
               </button>
             </div>
 
-            {/* Filter Bar */}
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
               <div className="relative">
                 <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
@@ -789,7 +996,7 @@ export function AdminDashboardClient({ adminName }: { adminName: string }) {
                   type="text"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Cari usaha, pemilik, HP..."
+                  placeholder="Cari usaha, pemilik, zona CAT..."
                   className="w-full rounded-xl border border-slate-300 pl-9 pr-3 py-2 text-xs focus:border-sky-600 focus:outline-none"
                 />
               </div>
@@ -824,25 +1031,21 @@ export function AdminDashboardClient({ adminName }: { adminName: string }) {
                 onChange={(e) => setFilterLevel(e.target.value)}
                 className="rounded-xl border border-slate-300 px-3 py-2 text-xs"
               >
-                <option value="ALL">Semua Tingkat Kepatuhan</option>
-                <option value="Sangat Patuh">Sangat Patuh (85–100)</option>
-                <option value="Patuh">Patuh (70–84)</option>
-                <option value="Cukup Patuh">Cukup Patuh (50–69)</option>
-                <option value="Tidak Patuh">Tidak Patuh (&lt;50)</option>
+                <option value="ALL">Semua Status Warna</option>
+                <option value="Patuh">Hijau — Patuh</option>
+                <option value="Peringatan">Kuning — Peringatan</option>
+                <option value="Tidak Patuh">Merah — Tidak Patuh</option>
               </select>
             </div>
 
-            {/* Table */}
             <div className="overflow-x-auto rounded-xl border border-slate-200">
               <table className="w-full text-left text-xs">
                 <thead className="bg-slate-50 text-slate-500 uppercase tracking-wider">
                   <tr>
-                    <th className="px-4 py-3">Usaha & Pemilik</th>
-                    <th className="px-4 py-3">Kabupaten</th>
-                    <th className="px-4 py-3">Kategori</th>
-                    <th className="px-4 py-3">Masa Berlaku Izin</th>
+                    <th className="px-4 py-3">Pelaku Usaha &amp; Zona CAT</th>
+                    <th className="px-4 py-3">Kategori &amp; Izin</th>
                     <th className="px-4 py-3 text-center">Skor</th>
-                    <th className="px-4 py-3">Tingkat Kepatuhan</th>
+                    <th className="px-4 py-3">Status &amp; Alasan Jelas</th>
                     <th className="px-4 py-3 text-right">Aksi</th>
                   </tr>
                 </thead>
@@ -850,28 +1053,27 @@ export function AdminDashboardClient({ adminName }: { adminName: string }) {
                   {filteredWp.length === 0 ? (
                     <tr>
                       <td
-                        colSpan={7}
+                        colSpan={5}
                         className="px-4 py-10 text-center text-slate-400"
                       >
-                        Tidak ada Wajib Pajak yang sesuai dengan filter.
+                        Tidak ada pelaku usaha yang sesuai dengan filter.
                       </td>
                     </tr>
                   ) : (
                     filteredWp.map((w) => (
-                      <tr key={w.id} className="hover:bg-slate-50/70">
+                      <tr key={w.id} className="hover:bg-slate-50/70 align-top">
                         <td className="px-4 py-3.5">
                           <div className="font-bold text-slate-900">
                             {w.businessName}
                           </div>
                           <div className="text-slate-500">
-                            {w.ownerName} • {w.phone}
+                            {w.ownerName} • {w.regency}
+                          </div>
+                          <div className="mt-1 text-[11px] font-medium text-sky-700">
+                            {w.catZone} • HP: {w.phone}
                           </div>
                         </td>
-                        <td className="px-4 py-3.5 whitespace-nowrap text-slate-700">
-                          <div>{w.regency}</div>
-                          <div className="text-slate-400">Kec. {w.district}</div>
-                        </td>
-                        <td className="px-4 py-3.5 whitespace-nowrap">
+                        <td className="px-4 py-3.5 whitespace-nowrap space-y-1">
                           <span
                             className={`inline-block rounded-md px-2 py-0.5 font-bold ${
                               w.category === "OVER_10"
@@ -883,26 +1085,30 @@ export function AdminDashboardClient({ adminName }: { adminName: string }) {
                               ? "> 10 m³/hari"
                               : "≤ 10 m³/hari"}
                           </span>
-                        </td>
-                        <td className="px-4 py-3.5 whitespace-nowrap">
-                          <div className="font-medium text-slate-800 mb-1">
-                            {formatDateID(w.permitExpiryDate)}
+                          <div className="text-slate-700">
+                            Berakhir: {formatDateID(w.permitExpiryDate)}
                           </div>
                           <PermitStatusPill
                             status={w.score.permitEvaluation.status}
                             label={w.score.permitEvaluation.label}
                           />
                         </td>
-                        <td className="px-4 py-3.5 text-center">
+                        <td className="px-4 py-3.5 text-center whitespace-nowrap">
                           <span className="text-lg font-extrabold text-slate-900">
                             {w.score.totalScore}
                           </span>
                           <span className="text-slate-400">/100</span>
                         </td>
-                        <td className="px-4 py-3.5 whitespace-nowrap">
+                        <td className="px-4 py-3.5 max-w-sm space-y-1.5">
                           <ComplianceLevelBadge
                             level={w.score.complianceLevel}
+                            color={w.score.statusColor}
                           />
+                          <ul className="space-y-0.5 text-[11px] text-slate-600">
+                            {w.score.reasons.map((r) => (
+                              <li key={r}>• {r}</li>
+                            ))}
+                          </ul>
                         </td>
                         <td className="px-4 py-3.5 text-right whitespace-nowrap">
                           <button
@@ -929,11 +1135,11 @@ export function AdminDashboardClient({ adminName }: { adminName: string }) {
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h2 className="text-base font-bold text-slate-900">
-                  Verifikasi Laporan & Bukti Wajib Pajak
+                  Verifikasi Laporan &amp; Bukti Pelaku Usaha
                 </h2>
                 <p className="text-xs text-slate-500">
-                  Setujui atau tolak laporan yang masuk agar skor kepatuhan WP
-                  terhitung akurat.
+                  Setujui atau tolak laporan masuk, lalu kirim hasilnya ke WA
+                  perusahaan bila diperlukan.
                 </p>
               </div>
               <div className="flex items-center gap-1.5 rounded-xl bg-slate-100 p-1">
@@ -1098,18 +1304,17 @@ export function AdminDashboardClient({ adminName }: { adminName: string }) {
           <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs space-y-4">
             <div>
               <h2 className="text-base font-bold text-slate-900">
-                Monitoring Masa Berlaku Izin WP (Peringatan ≤ 6 Bulan &
-                Kadaluarsa)
+                Pengingat Jatuh Tempo Izin (≤ 6 Bulan &amp; Izin Mati)
               </h2>
               <p className="text-xs text-slate-500 mt-0.5">
-                Daftar prioritas Wajib Pajak di Sulawesi Barat yang masa berlaku
-                izinnya tersisa kurang dari 6 bulan atau sudah berakhir.
+                Daftar prioritas pelaku usaha yang izinnya mendekati jatuh tempo
+                atau sudah kadaluarsa.
               </p>
             </div>
 
             {overview.permitWarnings.length === 0 ? (
               <div className="rounded-xl border border-emerald-200 bg-emerald-50 py-10 text-center text-sm font-medium text-emerald-800">
-                Seluruh Wajib Pajak memiliki masa berlaku izin aktif (&gt; 6
+                Seluruh pelaku usaha memiliki masa berlaku izin aktif (&gt; 6
                 bulan).
               </div>
             ) : (
@@ -1138,13 +1343,11 @@ export function AdminDashboardClient({ adminName }: { adminName: string }) {
                         </div>
                         <div className="text-xs text-slate-700">
                           Pemilik: <strong>{w.ownerName}</strong> • {w.regency} •
-                          HP: <strong>{w.phone}</strong> • Email: {w.email}
+                          HP: <strong>{w.phone}</strong>
                         </div>
                         <div className="text-xs text-slate-600">
-                          Tanggal Izin: {formatDateID(w.permitDate)} •{" "}
-                          <strong>
-                            Berakhir: {formatDateID(w.permitExpiryDate)}
-                          </strong>{" "}
+                          Berakhir:{" "}
+                          <strong>{formatDateID(w.permitExpiryDate)}</strong>{" "}
                           {w.permitNumber && `• No. Izin: ${w.permitNumber}`}
                         </div>
                       </div>
@@ -1155,7 +1358,7 @@ export function AdminDashboardClient({ adminName }: { adminName: string }) {
                           onClick={() => setSelectedWpId(w.id)}
                           className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
                         >
-                          Lihat Detail
+                          Detail
                         </button>
                         <button
                           type="button"
@@ -1180,6 +1383,349 @@ export function AdminDashboardClient({ adminName }: { adminName: string }) {
                 })}
               </div>
             )}
+          </div>
+        )}
+
+        {/* TAB 5: FASILITASI (KONSULTASI, KEBERATAN & SIMULASI NPAT) */}
+        {activeTab === "fasilitasi" && (
+          <div className="space-y-6">
+            <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs space-y-4">
+              <div>
+                <h2 className="text-base font-bold text-slate-900">
+                  Layanan Konsultasi &amp; Pengajuan Keberatan Pelaku Usaha (
+                  {serviceRows.length})
+                </h2>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Tanggapi pertanyaan teknis, pendampingan izin, dan keberatan
+                  perhitungan debit/NPAT dari pelaku usaha.
+                </p>
+              </div>
+
+              {serviceRows.length === 0 ? (
+                <div className="rounded-xl border border-dashed border-slate-300 py-10 text-center text-sm text-slate-500">
+                  Belum ada permohonan konsultasi atau pengajuan keberatan.
+                </div>
+              ) : (
+                <div className="space-y-4">
+                  {serviceRows.map((sr) => (
+                    <div
+                      key={sr.id}
+                      className="rounded-xl border border-slate-200 p-4 space-y-3"
+                    >
+                      <div className="flex flex-wrap items-start justify-between gap-2">
+                        <div>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span
+                              className={`rounded-md px-2 py-0.5 text-[11px] font-bold ${
+                                sr.type === "KEBERATAN"
+                                  ? "bg-amber-100 text-amber-800"
+                                  : "bg-sky-100 text-sky-800"
+                              }`}
+                            >
+                              {sr.type}
+                            </span>
+                            <span className="text-sm font-bold text-slate-900">
+                              {sr.subject}
+                            </span>
+                            <span
+                              className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                                sr.status === "RESOLVED"
+                                  ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
+                                  : sr.status === "IN_PROGRESS"
+                                  ? "bg-sky-50 text-sky-700 border border-sky-200"
+                                  : "bg-amber-50 text-amber-800 border border-amber-200"
+                              }`}
+                            >
+                              {sr.status === "RESOLVED"
+                                ? "Selesai"
+                                : sr.status === "IN_PROGRESS"
+                                ? "Diproses"
+                                : "Menunggu"}
+                            </span>
+                          </div>
+                          <div className="text-xs text-slate-500 mt-1">
+                            <strong>{sr.business.businessName}</strong> (
+                            {sr.business.ownerName} • {sr.business.regency} •{" "}
+                            {sr.business.user.phone})
+                          </div>
+                        </div>
+
+                        <a
+                          href={`https://wa.me/${sr.business.user.phone
+                            .replace(/\D/g, "")
+                            .replace(/^0/, "62")}?text=${encodeURIComponent(
+                            `Halo ${sr.business.ownerName} (${sr.business.businessName}), menindaklanjuti ${sr.type} di AKUIFER perihal "${sr.subject}": `
+                          )}`}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-50 border border-emerald-200 px-3 py-1.5 text-xs font-semibold text-emerald-800 hover:bg-emerald-100"
+                        >
+                          <MessageCircle className="h-3.5 w-3.5" />
+                          Hubungi WA
+                        </a>
+                      </div>
+
+                      <div className="rounded-lg bg-slate-50 p-3 text-xs text-slate-700">
+                        {sr.message}
+                      </div>
+
+                      {sr.adminReply && (
+                        <div className="rounded-lg bg-emerald-50 border border-emerald-200 p-3 text-xs text-emerald-950">
+                          <strong>Tanggapan Admin:</strong> {sr.adminReply}
+                        </div>
+                      )}
+
+                      <div className="flex flex-col sm:flex-row gap-2 pt-1">
+                        <input
+                          type="text"
+                          value={replyText[sr.id] || ""}
+                          onChange={(e) =>
+                            setReplyText({
+                              ...replyText,
+                              [sr.id]: e.target.value,
+                            })
+                          }
+                          placeholder="Tulis tanggapan resmi Admin untuk pelaku usaha..."
+                          className="flex-1 rounded-xl border border-slate-300 px-3 py-2 text-xs"
+                        />
+                        <div className="flex gap-2">
+                          <button
+                            type="button"
+                            disabled={replyingId === sr.id}
+                            onClick={() =>
+                              handleReplyService(sr.id, "IN_PROGRESS")
+                            }
+                            className="rounded-xl border border-sky-300 bg-sky-50 px-3 py-2 text-xs font-semibold text-sky-800 hover:bg-sky-100 cursor-pointer"
+                          >
+                            Diproses
+                          </button>
+                          <button
+                            type="button"
+                            disabled={replyingId === sr.id}
+                            onClick={() =>
+                              handleReplyService(sr.id, "RESOLVED")
+                            }
+                            className="inline-flex items-center gap-1.5 rounded-xl bg-sky-700 px-3.5 py-2 text-xs font-semibold text-white hover:bg-sky-800 cursor-pointer"
+                          >
+                            <Send className="h-3.5 w-3.5" />
+                            Kirim &amp; Selesai
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <NpatSimulator />
+          </div>
+        )}
+
+        {/* TAB 6: EVALUASI DEBIT VS IZIN & LAPORAN TRIWULAN ESDM - BAPENDA */}
+        {activeTab === "evaluasi" && evaluation && (
+          <div className="space-y-6">
+            {/* Header & Quarter Filter */}
+            <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs space-y-5">
+              <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-100 pb-4">
+                <div>
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-sky-700">
+                    AKUIFER — Evaluasi Terpadu ESDM &amp; Bapenda Provinsi
+                    Sulawesi Barat
+                  </span>
+                  <h2 className="text-lg font-extrabold text-slate-900 mt-0.5">
+                    Laporan Triwulan {evaluation.quarter} Tahun{" "}
+                    {evaluation.year} (
+                    {MONTH_NAMES_ID[evaluation.quarterMonths[0] - 1]} –{" "}
+                    {MONTH_NAMES_ID[evaluation.quarterMonths[2] - 1]})
+                  </h2>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2 print:hidden">
+                  <select
+                    value={quarter}
+                    onChange={(e) => setQuarter(Number(e.target.value))}
+                    className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold"
+                  >
+                    <option value={1}>Triwulan I (Jan–Mar)</option>
+                    <option value={2}>Triwulan II (Apr–Jun)</option>
+                    <option value={3}>Triwulan III (Jul–Sep)</option>
+                    <option value={4}>Triwulan IV (Okt–Des)</option>
+                  </select>
+                  <button
+                    type="button"
+                    onClick={() => window.print()}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
+                  >
+                    <Printer className="h-4 w-4" />
+                    Cetak / PDF
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleExportQuarterlyCsv}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-700 px-3.5 py-2 text-xs font-semibold text-white hover:bg-emerald-800 cursor-pointer"
+                  >
+                    <Download className="h-4 w-4" />
+                    Ekspor CSV Triwulan
+                  </button>
+                </div>
+              </div>
+
+              {/* Quarterly KPI Summary */}
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                <div className="rounded-xl bg-slate-50 border border-slate-200 p-4">
+                  <div className="text-xs text-slate-500">
+                    Realisasi Debit Triwulan
+                  </div>
+                  <div className="mt-1 text-2xl font-extrabold text-sky-800">
+                    {evaluation.summary.totalQuarterlyDebitM3.toLocaleString(
+                      "id-ID"
+                    )}{" "}
+                    m³
+                  </div>
+                  <div className="text-[11px] text-slate-500 mt-0.5">
+                    Kuota Izin:{" "}
+                    {evaluation.summary.totalQuarterlyQuotaM3.toLocaleString(
+                      "id-ID"
+                    )}{" "}
+                    m³
+                  </div>
+                </div>
+
+                <div className="rounded-xl bg-slate-50 border border-slate-200 p-4">
+                  <div className="text-xs text-slate-500">
+                    Realisasi Pajak / NPAT Terverifikasi
+                  </div>
+                  <div className="mt-1 text-xl font-extrabold text-emerald-700">
+                    {formatRp(evaluation.summary.totalQuarterlyTaxRp)}
+                  </div>
+                  <div className="text-[11px] text-slate-500 mt-0.5">
+                    Rekap setoran Bapenda Q{evaluation.quarter}
+                  </div>
+                </div>
+
+                <div className="rounded-xl bg-slate-50 border border-slate-200 p-4">
+                  <div className="text-xs text-slate-500">
+                    Distribusi Kepatuhan Q{evaluation.quarter}
+                  </div>
+                  <div className="mt-1.5 flex items-center gap-2.5 text-sm font-bold">
+                    <span className="text-emerald-600">
+                      {evaluation.summary.patuhCount} Hijau
+                    </span>
+                    <span className="text-amber-600">
+                      {evaluation.summary.peringatanCount} Kuning
+                    </span>
+                    <span className="text-rose-600">
+                      {evaluation.summary.tidakPatuhCount} Merah
+                    </span>
+                  </div>
+                  <div className="text-[11px] text-slate-500 mt-1">
+                    Dari {evaluation.summary.totalWP} pelaku usaha aktif
+                  </div>
+                </div>
+
+                <div className="rounded-xl bg-rose-50 border border-rose-200 p-4">
+                  <div className="text-xs font-semibold text-rose-700">
+                    Debit Melebihi Izin
+                  </div>
+                  <div className="mt-1 text-2xl font-extrabold text-rose-700">
+                    {evaluation.summary.exceededCount} Usaha
+                  </div>
+                  <div className="text-[11px] text-rose-600 mt-0.5">
+                    Prioritas inspeksi ESDM
+                  </div>
+                </div>
+              </div>
+
+              {/* Evaluasi Debit vs Izin + Rekomendasi Tindak Lanjut Table */}
+              <div className="overflow-x-auto rounded-xl border border-slate-200">
+                <table className="w-full text-left text-xs">
+                  <thead className="bg-slate-50 text-slate-500 uppercase">
+                    <tr>
+                      <th className="px-3.5 py-3">Pelaku Usaha &amp; CAT</th>
+                      <th className="px-3.5 py-3">Evaluasi Debit vs Izin</th>
+                      <th className="px-3.5 py-3 text-right">
+                        NPAT/Pajak Q{evaluation.quarter}
+                      </th>
+                      <th className="px-3.5 py-3">Status &amp; Alasan</th>
+                      <th className="px-3.5 py-3">Rekomendasi Tindak Lanjut</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {evaluation.rows.map((r) => (
+                      <tr key={r.id} className="align-top hover:bg-slate-50/60">
+                        <td className="px-3.5 py-3">
+                          <div className="font-bold text-slate-900">
+                            {r.businessName}
+                          </div>
+                          <div className="text-slate-500">
+                            {r.regency} • {r.catZone || "-"}
+                          </div>
+                          <div className="text-[11px] text-slate-400">
+                            {r.permitNumber || "No. Izin belum diisi"}
+                          </div>
+                        </td>
+                        <td className="px-3.5 py-3 min-w-[180px]">
+                          <div
+                            className={`font-bold ${
+                              r.isDebitExceeded
+                                ? "text-rose-700"
+                                : "text-slate-800"
+                            }`}
+                          >
+                            {r.debitStatusLabel}
+                          </div>
+                          <div className="text-[11px] text-slate-500 mt-0.5">
+                            Debit Q{evaluation.quarter}:{" "}
+                            <strong>{r.quarterlyDebitM3} m³</strong>
+                            {r.monthlyQuotaM3
+                              ? ` (Kuota/bln: ${r.monthlyQuotaM3} m³)`
+                              : ""}
+                          </div>
+                          {r.utilizationPct !== null && (
+                            <div className="mt-1.5 h-1.5 w-full rounded-full bg-slate-200 overflow-hidden">
+                              <div
+                                className={`h-full rounded-full ${
+                                  r.isDebitExceeded
+                                    ? "bg-rose-500"
+                                    : r.utilizationPct >= 85
+                                    ? "bg-amber-500"
+                                    : "bg-emerald-500"
+                                }`}
+                                style={{
+                                  width: `${Math.min(100, r.utilizationPct)}%`,
+                                }}
+                              />
+                            </div>
+                          )}
+                        </td>
+                        <td className="px-3.5 py-3 text-right whitespace-nowrap font-bold text-slate-800">
+                          {formatRp(r.quarterlyTaxRp)}
+                        </td>
+                        <td className="px-3.5 py-3 max-w-[220px] space-y-1">
+                          <ComplianceLevelBadge
+                            level={r.complianceLevel}
+                            color={r.statusColor}
+                          />
+                          <ul className="text-[11px] text-slate-600 space-y-0.5">
+                            {r.reasons.slice(0, 2).map((reason) => (
+                              <li key={reason}>• {reason}</li>
+                            ))}
+                          </ul>
+                        </td>
+                        <td className="px-3.5 py-3 max-w-[260px]">
+                          <ul className="text-[11px] text-slate-700 space-y-1">
+                            {r.recommendations.map((rec) => (
+                              <li key={rec}>• {rec}</li>
+                            ))}
+                          </ul>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
           </div>
         )}
       </main>

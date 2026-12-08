@@ -11,11 +11,9 @@ export type IndicatorKey =
 
 export type ReportIndicatorType = Exclude<IndicatorKey, "PERMIT_VALIDITY">;
 
-export type ComplianceLevel =
-  | "Sangat Patuh"
-  | "Patuh"
-  | "Cukup Patuh"
-  | "Tidak Patuh";
+// 3-Color AKUIFER Compliance Status
+export type ComplianceLevel = "Patuh" | "Peringatan" | "Tidak Patuh";
+export type ComplianceColor = "green" | "yellow" | "red";
 
 export type PermitStatus = "ACTIVE" | "WARNING_6_MONTHS" | "EXPIRED";
 
@@ -31,12 +29,12 @@ export interface IndicatorDefinition {
 export const INDICATORS_OVER_10: IndicatorDefinition[] = [
   {
     key: "TAX_PAYMENT",
-    label: "Kewajiban Pembayaran Pajak Bulanan",
-    shortLabel: "Pajak Bulanan",
+    label: "Kewajiban Pembayaran Pajak / NPAT Bulanan",
+    shortLabel: "Pajak / NPAT",
     frequency: "MONTHLY",
     weight: 15,
     description:
-      "Pelaporan & unggah bukti setor SSPD / pembayaran pajak air tanah setiap bulan.",
+      "Pelaporan & unggah bukti setor SSPD / pembayaran pajak air tanah (NPAT) setiap bulan.",
   },
   {
     key: "WATER_METER",
@@ -76,7 +74,7 @@ export const INDICATORS_OVER_10: IndicatorDefinition[] = [
   },
   {
     key: "MAT_MONTHLY",
-    label: "Pelaporan Muka Air Tanah Bulanan",
+    label: "Pelaporan Muka Air Tanah (MAT) Bulanan",
     shortLabel: "Muka Air Tanah",
     frequency: "MONTHLY",
     weight: 15,
@@ -97,12 +95,12 @@ export const INDICATORS_OVER_10: IndicatorDefinition[] = [
 export const INDICATORS_UNDER_10: IndicatorDefinition[] = [
   {
     key: "TAX_PAYMENT",
-    label: "Kewajiban Pembayaran Pajak Bulanan",
-    shortLabel: "Pajak Bulanan",
+    label: "Kewajiban Pembayaran Pajak / NPAT Bulanan",
+    shortLabel: "Pajak / NPAT",
     frequency: "MONTHLY",
     weight: 30,
     description:
-      "Pelaporan & unggah bukti pembayaran pajak air tanah setiap bulan.",
+      "Pelaporan & unggah bukti pembayaran pajak air tanah (NPAT) setiap bulan.",
   },
   {
     key: "WATER_METER",
@@ -145,13 +143,6 @@ export function getCategoryLabel(category: string): string {
     : "≤ 10 m³/hari (≤ 10 Kubik)";
 }
 
-export function getComplianceLevel(score: number): ComplianceLevel {
-  if (score >= 85) return "Sangat Patuh";
-  if (score >= 70) return "Patuh";
-  if (score >= 50) return "Cukup Patuh";
-  return "Tidak Patuh";
-}
-
 export interface PermitEvaluation {
   status: PermitStatus;
   daysRemaining: number;
@@ -168,7 +159,6 @@ export function evaluatePermitStatus(
   const expiry = new Date(permitExpiryDate);
   const ref = new Date(referenceDate);
 
-  // Strip time to compare calendar days cleanly
   const expiryDay = Date.UTC(
     expiry.getFullYear(),
     expiry.getMonth(),
@@ -184,13 +174,12 @@ export function evaluatePermitStatus(
       status: "EXPIRED",
       daysRemaining,
       monthsRemaining,
-      label: `Kadaluarsa (${Math.abs(daysRemaining)} hari lalu)`,
+      label: `Izin Mati (${Math.abs(daysRemaining)} hari lewat)`,
       needsWarning: true,
       scoreRatio: 0,
     };
   }
 
-  // 6 bulan = 183 hari
   if (daysRemaining <= 183) {
     return {
       status: "WARNING_6_MONTHS",
@@ -222,6 +211,7 @@ export interface ReportLike {
   periodYear: number;
   reportDate: Date | string;
   summaryText: string;
+  detailsJson?: string;
   status: string; // PENDING | APPROVED | REJECTED
   adminNotes?: string | null;
   attachmentUrl?: string | null;
@@ -247,11 +237,25 @@ export interface IndicatorScoreItem {
   latestReport?: ReportLike | null;
 }
 
+export interface DebitEvaluation {
+  permitDebitM3PerDay: number | null;
+  monthlyQuotaM3: number | null;
+  reportedDebitM3: number | null;
+  utilizationPct: number | null;
+  isExceeded: boolean;
+  isNearLimit: boolean;
+  statusLabel: string;
+}
+
 export interface ComplianceScoreResult {
   totalScore: number;
   maxScore: number;
   complianceLevel: ComplianceLevel;
+  statusColor: ComplianceColor;
+  reasons: string[];
+  recommendations: string[];
   permitEvaluation: PermitEvaluation;
+  debitEvaluation: DebitEvaluation;
   indicators: IndicatorScoreItem[];
   verifiedCount: number;
   pendingCount: number;
@@ -259,9 +263,20 @@ export interface ComplianceScoreResult {
   periodYear: number;
 }
 
+export function safeParseDetails(json?: string): Record<string, unknown> {
+  if (!json) return {};
+  try {
+    const parsed = JSON.parse(json);
+    return parsed && typeof parsed === "object" ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
 export function calculateComplianceScore(params: {
   category: string;
   permitExpiryDate: Date | string;
+  permitDebitM3PerDay?: number | null;
   reports: ReportLike[];
   periodMonth: number;
   periodYear: number;
@@ -270,6 +285,7 @@ export function calculateComplianceScore(params: {
   const {
     category,
     permitExpiryDate,
+    permitDebitM3PerDay = null,
     reports,
     periodMonth,
     periodYear,
@@ -282,7 +298,6 @@ export function calculateComplianceScore(params: {
     referenceDate
   );
 
-  // Sort reports newest first
   const sortedReports = [...reports].sort(
     (a, b) =>
       new Date(b.reportDate).getTime() - new Date(a.reportDate).getTime()
@@ -321,7 +336,6 @@ export function calculateComplianceScore(params: {
         (r) => r.periodMonth === periodMonth && r.periodYear === periodYear
       );
     } else if (def.frequency === "PERIODIC_6M") {
-      // Valid if submitted within the last 12 months relative to selected period end
       const periodEnd = new Date(periodYear, periodMonth, 0);
       const twelveMonthsAgo = new Date(periodEnd);
       twelveMonthsAgo.setMonth(twelveMonthsAgo.getMonth() - 12);
@@ -330,7 +344,6 @@ export function calculateComplianceScore(params: {
         return d >= twelveMonthsAgo && d <= periodEnd;
       });
     } else {
-      // FACILITY (Water meter / Sumur resapan & pantau): valid once approved
       relevantReports = matchingByType;
     }
 
@@ -396,11 +409,198 @@ export function calculateComplianceScore(params: {
     };
   });
 
+  // Evaluate Debit vs Izin (monthly quota = permitDebitM3PerDay * 30)
+  const monthlyQuotaM3 =
+    permitDebitM3PerDay && permitDebitM3PerDay > 0
+      ? Math.round(permitDebitM3PerDay * 30 * 10) / 10
+      : null;
+
+  const debitReportForPeriod = sortedReports.find(
+    (r) =>
+      r.indicatorType === "DEBIT_MONTHLY" &&
+      r.periodMonth === periodMonth &&
+      r.periodYear === periodYear
+  );
+  const debitDetails = safeParseDetails(debitReportForPeriod?.detailsJson);
+  const reportedDebitM3 =
+    typeof debitDetails.volumeM3 === "number" && !Number.isNaN(debitDetails.volumeM3)
+      ? debitDetails.volumeM3
+      : null;
+
+  const utilizationPct =
+    monthlyQuotaM3 && reportedDebitM3 !== null
+      ? Math.round((reportedDebitM3 / monthlyQuotaM3) * 1000) / 10
+      : null;
+  const isExceeded = utilizationPct !== null && utilizationPct > 100;
+  const isNearLimit =
+    utilizationPct !== null && utilizationPct >= 85 && utilizationPct <= 100;
+
+  const debitEvaluation: DebitEvaluation = {
+    permitDebitM3PerDay,
+    monthlyQuotaM3,
+    reportedDebitM3,
+    utilizationPct,
+    isExceeded,
+    isNearLimit,
+    statusLabel:
+      reportedDebitM3 === null
+        ? category === "OVER_10"
+          ? "Belum ada laporan debit"
+          : "Tidak wajib lapor debit bulanan"
+        : isExceeded
+        ? `Melebihi izin (${utilizationPct}%)`
+        : isNearLimit
+        ? `Mendekati batas izin (${utilizationPct}%)`
+        : utilizationPct !== null
+        ? `Sesuai izin (${utilizationPct}%)`
+        : `${reportedDebitM3} m³ (kuota izin belum diisi)`,
+  };
+
+  // Determine explicit reasons & recommendations
+  const reasons: string[] = [];
+  const recommendations: string[] = [];
+  let hasRedFlag = false;
+  let hasYellowFlag = false;
+
+  if (permitEvaluation.status === "EXPIRED") {
+    hasRedFlag = true;
+    reasons.push("Izin mati (kadaluarsa)");
+    recommendations.push(
+      "Terbitkan surat teguran ESDM & fasilitasi segera pengurusan perpanjangan SIPA sebelum operasional dilanjutkan."
+    );
+  } else if (permitEvaluation.status === "WARNING_6_MONTHS") {
+    hasYellowFlag = true;
+    reasons.push(
+      `Izin segera berakhir (${permitEvaluation.daysRemaining} hari lagi / ≤ 6 bulan)`
+    );
+    recommendations.push(
+      "Kirim pengingat jatuh tempo & jadwalkan fasilitasi pendampingan perpanjangan izin."
+    );
+  }
+
+  if (isExceeded) {
+    hasRedFlag = true;
+    reasons.push(
+      `Debit melebihi izin (${reportedDebitM3} m³ vs kuota ${monthlyQuotaM3} m³/bulan)`
+    );
+    recommendations.push(
+      "Lakukan inspeksi lapangan bersama ESDM, evaluasi kapasitas pompa, atau arahkan penyesuaian debit izin."
+    );
+  } else if (isNearLimit) {
+    hasYellowFlag = true;
+    reasons.push(`Pemakaian debit mendekati batas izin (${utilizationPct}%)`);
+    recommendations.push(
+      "Pantau pencatatan meter air bulan berikutnya agar tidak melampaui kuota izin."
+    );
+  }
+
+  const indByKey = Object.fromEntries(indicators.map((i) => [i.key, i])) as Partial<
+    Record<IndicatorKey, IndicatorScoreItem>
+  >;
+
+  const taxInd = indByKey.TAX_PAYMENT;
+  if (taxInd && (taxInd.status === "MISSING" || taxInd.status === "REJECTED")) {
+    hasRedFlag = true;
+    reasons.push("Tunggakan NPAT (pajak bulanan belum lunas/terverifikasi)");
+    recommendations.push(
+      "Koordinasikan dengan Bapenda untuk klarifikasi & penagihan tunggakan Pajak Air Tanah (NPAT)."
+    );
+  } else if (taxInd && taxInd.status === "PENDING") {
+    hasYellowFlag = true;
+    reasons.push("Bukti pembayaran NPAT menunggu verifikasi Admin");
+  }
+
+  const meterInd = indByKey.WATER_METER;
+  if (meterInd && meterInd.status !== "APPROVED") {
+    hasYellowFlag = true;
+    if (meterInd.status === "MISSING" || meterInd.status === "REJECTED") {
+      reasons.push("Meter air tidak lapor / belum terverifikasi");
+      recommendations.push(
+        "Wajibkan pemasangan/kalibrasi water meter bersegel dan unggah dokumentasi foto meteran."
+      );
+    } else {
+      reasons.push("Laporan meter air menunggu verifikasi Admin");
+    }
+  }
+
+  const debitInd = indByKey.DEBIT_MONTHLY;
+  if (debitInd && debitInd.status !== "APPROVED") {
+    hasYellowFlag = true;
+    if (debitInd.status === "MISSING" || debitInd.status === "REJECTED") {
+      reasons.push("Meter air / debit bulanan tidak lapor");
+      recommendations.push(
+        "Kirim pengingat pelaporan angka water meter & debit bulanan sebelum tanggal 10."
+      );
+    } else {
+      reasons.push("Laporan debit bulanan menunggu verifikasi");
+    }
+  }
+
+  const matInd = indByKey.MAT_MONTHLY;
+  if (matInd && matInd.status !== "APPROVED") {
+    hasYellowFlag = true;
+    reasons.push(
+      matInd.status === "PENDING"
+        ? "Laporan Muka Air Tanah (MAT) menunggu verifikasi"
+        : "Pelaporan Muka Air Tanah (MAT) bulanan belum dilakukan"
+    );
+  }
+
+  const wellInd = indByKey.INFILTRATION_WELL;
+  if (wellInd && wellInd.status !== "APPROVED") {
+    hasYellowFlag = true;
+    reasons.push(
+      wellInd.status === "PENDING"
+        ? "Laporan sumur resapan/pantau menunggu verifikasi"
+        : "Kewajiban sumur resapan / sumur pantau belum terpenuhi"
+    );
+    if (wellInd.status !== "PENDING") {
+      recommendations.push(
+        "Berikan fasilitasi panduan teknis pembangunan sumur resapan/pantau untuk menjaga imbuhan CAT."
+      );
+    }
+  }
+
+  const qualityInd = indByKey.WATER_QUALITY;
+  if (qualityInd && qualityInd.status !== "APPROVED") {
+    hasYellowFlag = true;
+    reasons.push(
+      qualityInd.status === "PENDING"
+        ? "Hasil uji kualitas air tanah menunggu verifikasi"
+        : "Uji kualitas air tanah berkala belum dilaporkan"
+    );
+  }
+
+  // Final 3-color compliance determination
+  let complianceLevel: ComplianceLevel = "Patuh";
+  let statusColor: ComplianceColor = "green";
+
+  if (totalScore < 50 || hasRedFlag) {
+    complianceLevel = "Tidak Patuh";
+    statusColor = "red";
+  } else if (totalScore < 80 || hasYellowFlag) {
+    complianceLevel = "Peringatan";
+    statusColor = "yellow";
+  }
+
+  if (reasons.length === 0) {
+    reasons.push("Seluruh kewajiban izin, meter air, debit, dan NPAT terpenuhi");
+  }
+  if (recommendations.length === 0) {
+    recommendations.push(
+      "Pertahankan kepatuhan pelaporan rutin & jaga konservasi air tanah di zona CAT."
+    );
+  }
+
   return {
     totalScore,
     maxScore: 100,
-    complianceLevel: getComplianceLevel(totalScore),
+    complianceLevel,
+    statusColor,
+    reasons,
+    recommendations,
     permitEvaluation,
+    debitEvaluation,
     indicators,
     verifiedCount,
     pendingCount,

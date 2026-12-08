@@ -7,6 +7,7 @@ import {
   SESSION_COOKIE_NAME,
 } from "@/lib/auth";
 import { isValidSulbarRegency, SULBAR_PROVINCE } from "@/lib/sulbar-regions";
+import { getDefaultCoordsForRegency } from "@/lib/cat-zones";
 import { syncPermitNotificationForUser } from "@/lib/notifications";
 
 export async function POST(request: Request) {
@@ -31,6 +32,18 @@ export async function POST(request: Request) {
         : null;
     const permitDateRaw = String(body.permitDate || "").trim();
     const permitExpiryDateRaw = String(body.permitExpiryDate || "").trim();
+    const defaultGeo = getDefaultCoordsForRegency(regency);
+    const latitude =
+      body.latitude !== undefined && body.latitude !== "" && body.latitude !== null
+        ? Number(body.latitude)
+        : defaultGeo.lat;
+    const longitude =
+      body.longitude !== undefined && body.longitude !== "" && body.longitude !== null
+        ? Number(body.longitude)
+        : defaultGeo.lng;
+    const catZone = body.catZone
+      ? String(body.catZone).trim()
+      : defaultGeo.defaultCat;
     const email = String(body.email || "")
       .trim()
       .toLowerCase();
@@ -161,6 +174,9 @@ export async function POST(request: Request) {
                 : null,
             permitDate,
             permitExpiryDate,
+            latitude: !Number.isNaN(latitude) ? latitude : defaultGeo.lat,
+            longitude: !Number.isNaN(longitude) ? longitude : defaultGeo.lng,
+            catZone,
           },
         },
       },

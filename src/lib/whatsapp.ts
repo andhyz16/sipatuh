@@ -1,12 +1,8 @@
 import { formatDateID, type PermitEvaluation } from "./scoring";
 
 const APP_URL =
-  process.env.NEXT_PUBLIC_APP_URL || "https://sipatuh.andhyz.my.id";
+  process.env.NEXT_PUBLIC_APP_URL || "https://akuifer.andhyz.my.id";
 
-/**
- * Converts Indonesian phone numbers (08xx, +628xx, 628xx, with dashes/spaces)
- * into international WhatsApp digits without '+' (e.g. 6281342002002).
- */
 export function toWhatsAppNumber(rawPhone: string): string {
   const digits = rawPhone.replace(/\D/g, "");
   if (!digits) return "";
@@ -44,11 +40,12 @@ export function buildPermitWarningWaMessage(params: {
 
   const isExpired = permitEvaluation.status === "EXPIRED";
   const headerStatus = isExpired
-    ? "PEMBERITAHUAN: MASA BERLAKU IZIN TELAH BERAKHIR"
+    ? "PEMBERITAHUAN: MASA BERLAKU IZIN TELAH BERAKHIR (IZIN MATI)"
     : "PERINGATAN DINI: MASA BERLAKU IZIN ≤ 6 BULAN";
 
   return [
-    "*SI-PATUH Air Tanah — Provinsi Sulawesi Barat*",
+    "*AKUIFER — Aplikasi Kepatuhan Izin, Fasilitasi, dan Evaluasi Air Tanah*",
+    "_Patuh Izinnya, Terfasilitasi Usahanya, Terjaga Airnya_",
     "",
     `Yth. ${ownerName}`,
     `Pimpinan *${businessName}*`,
@@ -59,10 +56,10 @@ export function buildPermitWarningWaMessage(params: {
     `• Status: ${permitEvaluation.label}`,
     "",
     isExpired
-      ? "Mohon segera mengurus perpanjangan izin pengusahaan air tanah dan memperbarui data izin di portal agar skor kepatuhan perusahaan dapat dipulihkan."
-      : "Mohon segera mempersiapkan proses perpanjangan izin pengusahaan air tanah sebelum masa berlaku habis agar skor kepatuhan perusahaan tetap terjaga.",
+      ? "Mohon segera mengurus perpanjangan izin pengusahaan air tanah dan memanfaatkan layanan konsultasi di portal AKUIFER agar status kepatuhan perusahaan dapat dipulihkan."
+      : "Mohon segera mempersiapkan proses perpanjangan izin pengusahaan air tanah sebelum masa berlaku habis agar status kepatuhan tetap Hijau (Patuh).",
     "",
-    `Portal WP: ${APP_URL}`,
+    `Portal AKUIFER: ${APP_URL}`,
   ].join("\n");
 }
 
@@ -85,13 +82,14 @@ export function buildVerificationWaMessage(params: {
 
   const statusText =
     status === "APPROVED"
-      ? "DISETUJUI (Masuk Skor Kepatuhan)"
+      ? "DISETUJUI (Terverifikasi)"
       : status === "REJECTED"
       ? "DITOLAK (Perlu Perbaikan / Kirim Ulang)"
       : "MENUNGGU VERIFIKASI";
 
   const lines = [
-    "*SI-PATUH Air Tanah — Provinsi Sulawesi Barat*",
+    "*AKUIFER — Provinsi Sulawesi Barat*",
+    "_Patuh Izinnya, Terfasilitasi Usahanya, Terjaga Airnya_",
     "",
     `Yth. ${ownerName} (*${businessName}*)`,
     "",
@@ -108,8 +106,8 @@ export function buildVerificationWaMessage(params: {
   lines.push(
     "",
     status === "REJECTED"
-      ? `Mohon segera melakukan perbaikan dan unggah ulang bukti melalui portal: ${APP_URL}/wp`
-      : `Terima kasih atas kepatuhan Anda. Pantau nilai skor kepatuhan di: ${APP_URL}/wp`
+      ? `Mohon segera melakukan perbaikan dan unggah ulang bukti melalui portal AKUIFER: ${APP_URL}/wp`
+      : `Terima kasih atas kepatuhan Anda. Pantau status & skor kepatuhan di: ${APP_URL}/wp`
   );
 
   return lines.join("\n");
@@ -123,10 +121,6 @@ export interface WhatsAppSendResult {
   detail?: string;
 }
 
-/**
- * Sends a WhatsApp message via Fonnte API if FONNTE_TOKEN is configured.
- * Always returns the wa.me fallback URL so the UI can open WhatsApp directly.
- */
 export async function sendWhatsAppMessage(
   phone: string,
   message: string

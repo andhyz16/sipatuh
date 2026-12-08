@@ -3,6 +3,7 @@ import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { calculateComplianceScore } from "@/lib/scoring";
 import { REGENCY_LIST } from "@/lib/sulbar-regions";
+import { getDefaultCoordsForRegency } from "@/lib/cat-zones";
 
 export async function GET(request: Request) {
   const session = await getSession();
@@ -39,11 +40,13 @@ export async function GET(request: Request) {
     const score = calculateComplianceScore({
       category: biz.category,
       permitExpiryDate: biz.permitExpiryDate,
+      permitDebitM3PerDay: biz.permitDebitM3PerDay,
       reports: biz.reports,
       periodMonth,
       periodYear,
     });
 
+    const fallbackGeo = getDefaultCoordsForRegency(biz.regency);
     const pendingReportsCount = biz.reports.filter(
       (r) => r.status === "PENDING"
     ).length;
@@ -64,6 +67,9 @@ export async function GET(request: Request) {
       permitDebitM3PerDay: biz.permitDebitM3PerDay,
       permitDate: biz.permitDate,
       permitExpiryDate: biz.permitExpiryDate,
+      latitude: biz.latitude ?? fallbackGeo.lat,
+      longitude: biz.longitude ?? fallbackGeo.lng,
+      catZone: biz.catZone ?? fallbackGeo.defaultCat,
       score,
       pendingReportsCount,
       totalReportsCount: biz.reports.length,
@@ -82,16 +88,9 @@ export async function GET(request: Request) {
       : 0;
 
   const complianceDistribution = {
-    "Sangat Patuh": wpRecap.filter(
-      (w) => w.score.complianceLevel === "Sangat Patuh"
-    ).length,
-    Patuh: wpRecap.filter((w) => w.score.complianceLevel === "Patuh").length,
-    "Cukup Patuh": wpRecap.filter(
-      (w) => w.score.complianceLevel === "Cukup Patuh"
-    ).length,
-    "Tidak Patuh": wpRecap.filter(
-      (w) => w.score.complianceLevel === "Tidak Patuh"
-    ).length,
+    Patuh: wpRecap.filter((w) => w.score.statusColor === "green").length,
+    Peringatan: wpRecap.filter((w) => w.score.statusColor === "yellow").length,
+    "Tidak Patuh": wpRecap.filter((w) => w.score.statusColor === "red").length,
   };
 
   const permitWarnings = wpRecap
@@ -102,9 +101,10 @@ export async function GET(request: Request) {
         b.score.permitEvaluation.daysRemaining
     );
 
-  const pendingReportsTotal = await prisma.complianceReport.count({
-    where: { status: "PENDING" },
-  });
+  const [pendingReportsTotal, openServiceRequestsTotal] = await Promise.all([
+    prisma.complianceReport.count({ where: { status: "PENDING" } }),
+    prisma.serviceRequest.count({ where: { status: { not: "RESOLVED" } } }),
+  ]);
 
   const byRegency = REGENCY_LIST.map((regency) => {
     const items = wpRecap.filter((w) => w.regency === regency);
@@ -120,6 +120,9 @@ export async function GET(request: Request) {
       regency,
       count: items.length,
       averageScore: avg,
+      patuhCount: items.filter((w) => w.score.statusColor === "green").length,
+      warningCount: items.filter((w) => w.score.statusColor === "yellow").length,
+      redCount: items.filter((w) => w.score.statusColor === "red").length,
       warningPermits: items.filter((w) => w.score.permitEvaluation.needsWarning)
         .length,
     };
@@ -134,12 +137,15 @@ export async function GET(request: Request) {
       under10Count,
       averageScore,
       pendingReportsTotal,
+      openServiceRequestsTotal,
       expiringSoonCount: permitWarnings.filter(
         (w) => w.score.permitEvaluation.status === "WARNING_6_MONTHS"
       ).length,
       expiredCount: permitWarnings.filter(
         (w) => w.score.permitEvaluation.status === "EXPIRED"
       ).length,
+      debitExceededCount: wpRecap.filter((w) => w.score.debitEvaluation.isExceeded)
+        .length,
       complianceDistribution,
       byRegency,
     },

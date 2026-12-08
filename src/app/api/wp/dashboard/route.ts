@@ -59,6 +59,7 @@ export async function GET(request: Request) {
   const score = calculateComplianceScore({
     category: user.businessProfile.category,
     permitExpiryDate: user.businessProfile.permitExpiryDate,
+    permitDebitM3PerDay: user.businessProfile.permitDebitM3PerDay,
     reports: user.businessProfile.reports,
     periodMonth,
     periodYear,
@@ -84,6 +85,9 @@ export async function GET(request: Request) {
       permitDebitM3PerDay: user.businessProfile.permitDebitM3PerDay,
       permitDate: user.businessProfile.permitDate,
       permitExpiryDate: user.businessProfile.permitExpiryDate,
+      latitude: user.businessProfile.latitude,
+      longitude: user.businessProfile.longitude,
+      catZone: user.businessProfile.catZone,
     },
     score,
     reports: user.businessProfile.reports,

@@ -66,11 +66,11 @@ export default function LoginPage() {
               <Droplets className="h-6 w-6" />
             </div>
             <div>
-              <h1 className="text-xl font-bold text-slate-900">
-                Masuk ke SI-PATUH
+              <h1 className="text-xl font-extrabold text-slate-900">
+                Masuk ke AKUIFER
               </h1>
               <p className="text-xs text-slate-500">
-                Portal Wajib Pajak & Admin — Sulawesi Barat
+                Patuh Izinnya, Terfasilitasi Usahanya, Terjaga Airnya
               </p>
             </div>
           </div>

@@ -3,8 +3,9 @@ import { redirect } from "next/navigation";
 import {
   Droplets,
   ShieldCheck,
-  BellRing,
-  BarChart3,
+  Map,
+  HandHelping,
+  ClipboardCheck,
   CheckCircle2,
   ArrowRight,
   Building2,
@@ -25,18 +26,18 @@ export default async function HomePage() {
   return (
     <div className="min-h-screen flex flex-col bg-slate-50">
       {/* Top Navbar */}
-      <header className="sticky top-0 z-30 border-b border-slate-200/80 bg-white/90 backdrop-blur">
+      <header className="sticky top-0 z-30 border-b border-slate-200/80 bg-white/95 backdrop-blur">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3.5 sm:px-6">
           <div className="flex items-center gap-3">
             <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-sky-600 to-teal-600 text-white shadow-sm">
               <Droplets className="h-5 w-5" />
             </div>
             <div>
-              <div className="text-sm font-bold tracking-tight text-slate-900">
-                SI-PATUH Air Tanah
+              <div className="text-base font-extrabold tracking-tight text-slate-900 leading-none">
+                AKUIFER
               </div>
-              <div className="text-xs text-slate-500">
-                Provinsi Sulawesi Barat
+              <div className="text-[11px] font-medium text-teal-700 mt-0.5">
+                Patuh, Mudah, Terjaga
               </div>
             </div>
           </div>
@@ -60,20 +61,26 @@ export default async function HomePage() {
       {/* Hero Section */}
       <main className="flex-1">
         <section className="relative overflow-hidden bg-gradient-to-br from-slate-900 via-sky-950 to-teal-950 text-white">
-          <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6 lg:py-22">
+          <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6 lg:py-20">
             <div className="grid gap-10 lg:grid-cols-12 lg:items-center">
               <div className="lg:col-span-7">
-                <div className="inline-flex items-center gap-2 rounded-full border border-sky-400/30 bg-sky-500/15 px-3.5 py-1 text-xs font-semibold text-sky-200 mb-5">
+                <div className="inline-flex items-center gap-2 rounded-full border border-sky-400/30 bg-sky-500/15 px-3.5 py-1 text-xs font-semibold text-sky-200 mb-4">
                   <MapPin className="h-3.5 w-3.5" />
-                  Khusus Wajib Pajak Pengusahaan Air Tanah — Sulawesi Barat
+                  Provinsi Sulawesi Barat — ESDM &amp; Bapenda
                 </div>
                 <h1 className="text-3xl font-extrabold tracking-tight sm:text-4xl lg:text-5xl leading-tight">
-                  Pelaporan & Penilaian Tingkat Kepatuhan Pengusahaan Air Tanah
+                  AKUIFER
                 </h1>
-                <p className="mt-4 text-base text-slate-300 leading-relaxed max-w-2xl">
-                  Platform digital terpadu untuk pelaporan bulanan Wajib Pajak (WP),
-                  verifikasi bukti oleh Admin, perhitungan skor kepatuhan otomatis
-                  skala 0–100, serta peringatan dini 6 bulan sebelum masa berlaku izin berakhir.
+                <p className="mt-2 text-lg font-semibold text-sky-200">
+                  Aplikasi Kepatuhan Izin, Fasilitasi, dan Evaluasi Air Tanah
+                </p>
+                <p className="mt-2 text-sm italic text-teal-200 font-medium">
+                  &ldquo;Patuh Izinnya, Terfasilitasi Usahanya, Terjaga Airnya&rdquo;
+                </p>
+                <p className="mt-4 text-sm sm:text-base text-slate-300 leading-relaxed max-w-2xl">
+                  Aplikasi AKUIFER hadir bukan hanya untuk mengawasi, tetapi juga
+                  untuk memfasilitasi pelaku usaha dan mengevaluasi kelestarian
+                  air tanah di Provinsi Sulawesi Barat secara transparan.
                 </p>
                 <div className="mt-8 flex flex-wrap gap-3">
                   <Link
@@ -93,53 +100,63 @@ export default async function HomePage() {
                 </div>
               </div>
 
+              {/* 4 Pilar AKUIFER */}
               <div className="lg:col-span-5">
-                <div className="rounded-2xl border border-white/15 bg-white/10 p-6 backdrop-blur-md">
-                  <h2 className="text-sm font-semibold uppercase tracking-wider text-sky-200 mb-4">
-                    Keunggulan Sistem
+                <div className="rounded-2xl border border-white/15 bg-white/10 p-6 backdrop-blur-md space-y-4">
+                  <h2 className="text-xs font-bold uppercase tracking-wider text-sky-200">
+                    4 Pilar Layanan AKUIFER
                   </h2>
-                  <div className="space-y-4">
-                    <div className="flex items-start gap-3">
-                      <div className="rounded-lg bg-emerald-500/20 p-2 text-emerald-300">
-                        <BarChart3 className="h-5 w-5" />
-                      </div>
-                      <div>
-                        <div className="text-sm font-semibold">
-                          Skor Kepatuhan Otomatis (0–100)
-                        </div>
-                        <p className="text-xs text-slate-300 mt-0.5">
-                          Pembobotan proporsional untuk kategori &gt;10 m³/hari dan ≤10 m³/hari
-                          dengan 4 predikat kepatuhan.
-                        </p>
-                      </div>
+
+                  <div className="flex items-start gap-3">
+                    <div className="rounded-lg bg-sky-500/20 p-2 text-sky-300 shrink-0">
+                      <Map className="h-5 w-5" />
                     </div>
-                    <div className="flex items-start gap-3">
-                      <div className="rounded-lg bg-amber-500/20 p-2 text-amber-300">
-                        <BellRing className="h-5 w-5" />
-                      </div>
-                      <div>
-                        <div className="text-sm font-semibold">
-                          Notifikasi Izin 6 Bulan Sebelum Berakhir
-                        </div>
-                        <p className="text-xs text-slate-300 mt-0.5">
-                          Sistem otomatis memberi peringatan kepada WP & Admin saat sisa
-                          masa berlaku izin ≤ 6 bulan.
-                        </p>
-                      </div>
+                    <div>
+                      <div className="text-sm font-bold">Aplikasi &amp; Peta CAT</div>
+                      <p className="text-xs text-slate-300 mt-0.5">
+                        Dashboard utama, peta Cekungan Air Tanah (CAT), peta sebaran
+                        sumur, dan notifikasi jatuh tempo + WhatsApp.
+                      </p>
                     </div>
-                    <div className="flex items-start gap-3">
-                      <div className="rounded-lg bg-sky-500/20 p-2 text-sky-300">
-                        <ShieldCheck className="h-5 w-5" />
-                      </div>
-                      <div>
-                        <div className="text-sm font-semibold">
-                          Verifikasi Bukti & Rekap Admin
-                        </div>
-                        <p className="text-xs text-slate-300 mt-0.5">
-                          Admin memverifikasi bukti foto/PDF, memantau kepatuhan per kabupaten,
-                          dan mengekspor rekapitulasi.
-                        </p>
-                      </div>
+                  </div>
+
+                  <div className="flex items-start gap-3">
+                    <div className="rounded-lg bg-emerald-500/20 p-2 text-emerald-300 shrink-0">
+                      <ShieldCheck className="h-5 w-5" />
+                    </div>
+                    <div>
+                      <div className="text-sm font-bold">Kepatuhan 3 Warna + Alasan Jelas</div>
+                      <p className="text-xs text-slate-300 mt-0.5">
+                        Status Hijau (Patuh), Kuning (Peringatan), Merah (Tidak Patuh)
+                        dengan penyebab rinci: izin mati, meter air tidak lapor, debit
+                        melebihi izin, hingga tunggakan NPAT.
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex items-start gap-3">
+                    <div className="rounded-lg bg-amber-500/20 p-2 text-amber-300 shrink-0">
+                      <HandHelping className="h-5 w-5" />
+                    </div>
+                    <div>
+                      <div className="text-sm font-bold">Fasilitasi Pelaku Usaha</div>
+                      <p className="text-xs text-slate-300 mt-0.5">
+                        Simulasi NPAT, pengingat izin 6 bulan sebelum berakhir, layanan
+                        konsultasi, pengajuan keberatan, dan panduan air tanah.
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex items-start gap-3">
+                    <div className="rounded-lg bg-teal-500/20 p-2 text-teal-300 shrink-0">
+                      <ClipboardCheck className="h-5 w-5" />
+                    </div>
+                    <div>
+                      <div className="text-sm font-bold">Evaluasi ESDM – Bapenda</div>
+                      <p className="text-xs text-slate-300 mt-0.5">
+                        Evaluasi realisasi debit vs kuota izin, laporan triwulan terpadu
+                        ESDM – Bapenda, dan rekomendasi tindak lanjut otomatis.
+                      </p>
                     </div>
                   </div>
                 </div>
@@ -152,11 +169,11 @@ export default async function HomePage() {
         <section className="mx-auto max-w-6xl px-4 py-14 sm:px-6">
           <div className="text-center max-w-2xl mx-auto mb-10">
             <h2 className="text-2xl font-bold text-slate-900">
-              Indikator Penilaian Kepatuhan Wajib Pajak
+              Indikator Penilaian &amp; Status Kepatuhan AKUIFER
             </h2>
             <p className="mt-2 text-sm text-slate-600">
-              Kewajiban pelaporan dan bobot nilai skor disesuaikan secara otomatis berdasarkan
-              kategori debit pengusahaan air tanah.
+              Bobot nilai skor disesuaikan berdasarkan kategori debit pengusahaan
+              air tanah dan dikelompokkan dalam 3 status warna yang transparan.
             </p>
           </div>
 
@@ -230,22 +247,28 @@ export default async function HomePage() {
                 </ul>
               </div>
 
-              <div className="mt-6 rounded-xl border border-slate-200 bg-slate-50 p-4">
-                <div className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2.5">
-                  Predikat Tingkat Kepatuhan (Skor 0 – 100)
+              <div className="mt-6 rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-2">
+                <div className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                  Status Kepatuhan Pelaku Usaha (3 Warna)
                 </div>
-                <div className="grid grid-cols-2 gap-2 text-xs">
-                  <div className="rounded-lg bg-emerald-50 border border-emerald-200 px-3 py-2 text-emerald-800 font-semibold">
-                    85 – 100 : Sangat Patuh
+                <div className="space-y-2 text-xs">
+                  <div className="flex items-center gap-2 rounded-lg bg-emerald-50 border border-emerald-200 px-3 py-2 text-emerald-800 font-semibold">
+                    <span className="h-2.5 w-2.5 rounded-full bg-emerald-500 shrink-0" />
+                    <span>
+                      <strong>Hijau (Patuh):</strong> Skor ≥ 80, izin aktif, NPAT &amp; meter air patuh.
+                    </span>
                   </div>
-                  <div className="rounded-lg bg-sky-50 border border-sky-200 px-3 py-2 text-sky-800 font-semibold">
-                    70 – 84 : Patuh
+                  <div className="flex items-center gap-2 rounded-lg bg-amber-50 border border-amber-300 px-3 py-2 text-amber-900 font-semibold">
+                    <span className="h-2.5 w-2.5 rounded-full bg-amber-500 shrink-0" />
+                    <span>
+                      <strong>Kuning (Peringatan):</strong> Skor 50–79, izin ≤ 6 bln, atau ada kewajiban tertunda.
+                    </span>
                   </div>
-                  <div className="rounded-lg bg-amber-50 border border-amber-200 px-3 py-2 text-amber-800 font-semibold">
-                    50 – 69 : Cukup Patuh
-                  </div>
-                  <div className="rounded-lg bg-rose-50 border border-rose-200 px-3 py-2 text-rose-800 font-semibold">
-                    &lt; 50 : Tidak Patuh
+                  <div className="flex items-center gap-2 rounded-lg bg-rose-50 border border-rose-200 px-3 py-2 text-rose-800 font-semibold">
+                    <span className="h-2.5 w-2.5 rounded-full bg-rose-500 shrink-0" />
+                    <span>
+                      <strong>Merah (Tidak Patuh):</strong> Skor &lt; 50, izin mati, debit melebihi izin, atau tunggakan NPAT.
+                    </span>
                   </div>
                 </div>
               </div>
@@ -255,7 +278,7 @@ export default async function HomePage() {
       </main>
 
       <footer className="border-t border-slate-200 bg-white py-6 text-center text-xs text-slate-500">
-        SI-PATUH Air Tanah — Sistem Pelaporan Wajib Pajak Pengusahaan Air Tanah Provinsi Sulawesi Barat
+        <strong>AKUIFER</strong> — Aplikasi Kepatuhan Izin, Fasilitasi, dan Evaluasi Air Tanah Provinsi Sulawesi Barat • <em>Patuh Izinnya, Terfasilitasi Usahanya, Terjaga Airnya</em>
       </footer>
     </div>
   );

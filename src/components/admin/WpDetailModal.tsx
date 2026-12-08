@@ -10,6 +10,9 @@ import {
   ExternalLink,
   RefreshCw,
   MessageCircle,
+  Gauge,
+  AlertCircle,
+  ClipboardCheck,
 } from "lucide-react";
 import {
   ComplianceLevelBadge,
@@ -43,6 +46,9 @@ interface DetailResponse {
     district: string;
     addressDetail: string;
     category: string;
+    catZone: string | null;
+    latitude: number | null;
+    longitude: number | null;
     permitNumber: string | null;
     permitDebitM3PerDay: number | null;
     permitDate: string;
@@ -97,7 +103,7 @@ export function WpDetailModal({
         <div className="flex items-start justify-between border-b border-slate-100 pb-4">
           <div>
             <span className="text-[11px] font-bold uppercase tracking-wider text-sky-700">
-              Detail Profil & Rincian Skor Wajib Pajak
+              Detail Kepatuhan &amp; Evaluasi Pelaku Usaha — AKUIFER
             </span>
             <h3 className="text-lg font-bold text-slate-900 mt-0.5">
               {detail?.business.businessName || "Memuat..."}
@@ -115,16 +121,23 @@ export function WpDetailModal({
         {loading || !detail ? (
           <div className="flex items-center justify-center py-16 text-sm text-slate-500 gap-2">
             <RefreshCw className="h-4 w-4 animate-spin text-sky-600" />
-            Memuat data detail Wajib Pajak...
+            Memuat data detail Pelaku Usaha...
           </div>
         ) : (
-          <div className="mt-5 space-y-6">
+          <div className="mt-5 space-y-5">
             {/* Top summary */}
             <div className="grid gap-4 sm:grid-cols-12 items-center rounded-2xl border border-slate-200 bg-slate-50/70 p-4">
               <div className="sm:col-span-4 flex flex-col items-center">
-                <ScoreRing score={detail.score.totalScore} size={118} />
+                <ScoreRing
+                  score={detail.score.totalScore}
+                  color={detail.score.statusColor}
+                  size={118}
+                />
                 <div className="mt-2.5">
-                  <ComplianceLevelBadge level={detail.score.complianceLevel} />
+                  <ComplianceLevelBadge
+                    level={detail.score.complianceLevel}
+                    color={detail.score.statusColor}
+                  />
                 </div>
               </div>
               <div className="sm:col-span-8 space-y-2 text-xs text-slate-700">
@@ -138,6 +151,19 @@ export function WpDetailModal({
                     {detail.business.district}, {detail.business.regency},{" "}
                     {detail.business.province}
                   </span>
+                </div>
+                <div className="flex flex-wrap gap-3 text-slate-600">
+                  <span>
+                    Zona CAT: <strong>{detail.business.catZone || "-"}</strong>
+                  </span>
+                  {detail.business.latitude && detail.business.longitude && (
+                    <span>
+                      Koordinat:{" "}
+                      <strong>
+                        {detail.business.latitude}, {detail.business.longitude}
+                      </strong>
+                    </span>
+                  )}
                 </div>
                 <div className="flex flex-wrap gap-4">
                   <span className="inline-flex items-center gap-1.5">
@@ -186,6 +212,55 @@ export function WpDetailModal({
               </div>
             </div>
 
+            {/* Alasan Status & Rekomendasi Tindak Lanjut */}
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div
+                className={`rounded-xl border p-3.5 text-xs ${
+                  detail.score.statusColor === "green"
+                    ? "border-emerald-200 bg-emerald-50/70 text-emerald-900"
+                    : detail.score.statusColor === "yellow"
+                    ? "border-amber-200 bg-amber-50/70 text-amber-950"
+                    : "border-rose-200 bg-rose-50/70 text-rose-900"
+                }`}
+              >
+                <div className="flex items-center gap-1.5 font-bold mb-1.5">
+                  <AlertCircle className="h-4 w-4 shrink-0" />
+                  Alasan Status Kepatuhan
+                </div>
+                <ul className="space-y-1">
+                  {detail.score.reasons.map((r) => (
+                    <li key={r}>• {r}</li>
+                  ))}
+                </ul>
+              </div>
+
+              <div className="rounded-xl border border-sky-200 bg-sky-50/70 p-3.5 text-xs text-sky-950">
+                <div className="flex items-center gap-1.5 font-bold mb-1.5">
+                  <ClipboardCheck className="h-4 w-4 shrink-0 text-sky-700" />
+                  Rekomendasi Tindak Lanjut
+                </div>
+                <ul className="space-y-1">
+                  {detail.score.recommendations.map((rec) => (
+                    <li key={rec}>• {rec}</li>
+                  ))}
+                </ul>
+              </div>
+            </div>
+
+            {/* Debit vs Izin */}
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-xs">
+              <span className="inline-flex items-center gap-1.5 font-bold text-slate-800">
+                <Gauge className="h-4 w-4 text-sky-600" />
+                Evaluasi Debit vs Izin:
+              </span>
+              <span className="font-semibold text-slate-800">
+                {detail.score.debitEvaluation.statusLabel}
+                {detail.score.debitEvaluation.monthlyQuotaM3
+                  ? ` (Kuota ${detail.score.debitEvaluation.monthlyQuotaM3} m³/bln)`
+                  : ""}
+              </span>
+            </div>
+
             {detail.score.permitEvaluation.needsWarning && (
               <div className="flex items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-xs text-amber-900">
                 <span>
@@ -203,7 +278,7 @@ export function WpDetailModal({
                   className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 font-semibold text-white hover:bg-emerald-700 cursor-pointer"
                 >
                   <MessageCircle className="h-3.5 w-3.5" />
-                  Kirim Pengingat & WA
+                  Kirim Pengingat &amp; WA
                 </button>
               </div>
             )}

@@ -58,8 +58,51 @@ async function main() {
   // Hanya isi data contoh 6 WP jika belum ada data usaha di database
   const existingBusinessCount = await prisma.businessProfile.count();
   if (existingBusinessCount > 0) {
+    // Backfill koordinat & zona CAT untuk data lama yang belum punya
+    const geoDefaults: Record<string, { lat: number; lng: number; cat: string }> = {
+      "Kabupaten Mamuju": { lat: -2.6775, lng: 118.8869, cat: "CAT Mamuju" },
+      "Kabupaten Majene": { lat: -3.5403, lng: 118.9707, cat: "CAT Majene" },
+      "Kabupaten Polewali Mandar": { lat: -3.4325, lng: 119.3435, cat: "CAT Polewali" },
+      "Kabupaten Mamasa": { lat: -2.9364, lng: 119.3812, cat: "Non-CAT Dataran Tinggi Mamasa" },
+      "Kabupaten Mamuju Tengah": { lat: -2.0491, lng: 119.3364, cat: "CAT Karossa–Topoyo" },
+      "Kabupaten Pasangkayu": { lat: -1.1743, lng: 119.3665, cat: "CAT Pasangkayu" },
+    };
+    const withoutGeo = await prisma.businessProfile.findMany({
+      where: { OR: [{ latitude: null }, { catZone: null }] },
+    });
+    for (const b of withoutGeo) {
+      const g = geoDefaults[b.regency] || geoDefaults["Kabupaten Mamuju"];
+      await prisma.businessProfile.update({
+        where: { id: b.id },
+        data: {
+          latitude: b.latitude ?? g.lat,
+          longitude: b.longitude ?? g.lng,
+          catZone: b.catZone ?? g.cat,
+        },
+      });
+    }
+
+    const reqCount = await prisma.serviceRequest.count();
+    if (reqCount === 0) {
+      const firstBiz = await prisma.businessProfile.findFirst({
+        orderBy: { createdAt: "asc" },
+      });
+      if (firstBiz) {
+        await prisma.serviceRequest.create({
+          data: {
+            businessId: firstBiz.id,
+            type: "KONSULTASI",
+            subject: "Konsultasi Persyaratan Perpanjangan SIPA & Sumur Pantau",
+            message:
+              "Mohon arahan mengenai kelengkapan berkas perpanjangan izin air tanah 6 bulan sebelum masa berlaku habis.",
+            status: "OPEN",
+          },
+        });
+      }
+    }
+
     console.log(
-      `Seed dilewati untuk contoh WP (sudah ada ${existingBusinessCount} WP terdaftar).`
+      `Seed selesai: Admin & koordinat CAT diperbarui (sudah ada ${existingBusinessCount} WP terdaftar).`
     );
     return;
   }

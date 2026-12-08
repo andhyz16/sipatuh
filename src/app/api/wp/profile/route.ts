@@ -28,6 +28,15 @@ export async function PATCH(request: Request) {
         : null;
     const permitDate = new Date(String(body.permitDate || ""));
     const permitExpiryDate = new Date(String(body.permitExpiryDate || ""));
+    const latitude =
+      body.latitude !== undefined && body.latitude !== "" && body.latitude !== null
+        ? Number(body.latitude)
+        : undefined;
+    const longitude =
+      body.longitude !== undefined && body.longitude !== "" && body.longitude !== null
+        ? Number(body.longitude)
+        : undefined;
+    const catZone = body.catZone ? String(body.catZone).trim() : undefined;
     const phone = body.phone ? normalizePhone(String(body.phone)) : null;
 
     if (
@@ -90,6 +99,9 @@ export async function PATCH(request: Request) {
             : null,
         permitDate,
         permitExpiryDate,
+        ...(latitude !== undefined && !Number.isNaN(latitude) ? { latitude } : {}),
+        ...(longitude !== undefined && !Number.isNaN(longitude) ? { longitude } : {}),
+        ...(catZone !== undefined ? { catZone } : {}),
       },
     });
 

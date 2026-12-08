@@ -19,6 +19,7 @@ import {
   SULBAR_PROVINCE,
   SULBAR_REGENCIES,
 } from "@/lib/sulbar-regions";
+import { CAT_ZONE_OPTIONS, getDefaultCoordsForRegency } from "@/lib/cat-zones";
 import { evaluatePermitStatus, MONTH_NAMES_ID } from "@/lib/scoring";
 
 const DAYS = Array.from({ length: 31 }, (_, i) => i + 1);
@@ -43,6 +44,15 @@ export default function RegisterPage() {
   const [regency, setRegency] = useState(REGENCY_LIST[0]);
   const [district, setDistrict] = useState(SULBAR_REGENCIES[REGENCY_LIST[0]][0]);
   const [addressDetail, setAddressDetail] = useState("");
+  const [catZone, setCatZone] = useState(
+    getDefaultCoordsForRegency(REGENCY_LIST[0]).defaultCat
+  );
+  const [latitude, setLatitude] = useState(
+    String(getDefaultCoordsForRegency(REGENCY_LIST[0]).lat)
+  );
+  const [longitude, setLongitude] = useState(
+    String(getDefaultCoordsForRegency(REGENCY_LIST[0]).lng)
+  );
   const [category, setCategory] = useState<"OVER_10" | "UNDER_OR_EQUAL_10">(
     "OVER_10"
   );
@@ -91,6 +101,10 @@ export default function RegisterPage() {
     setRegency(newRegency);
     const list = SULBAR_REGENCIES[newRegency] || [];
     setDistrict(list[0] || "");
+    const geo = getDefaultCoordsForRegency(newRegency);
+    setCatZone(geo.defaultCat);
+    setLatitude(String(geo.lat));
+    setLongitude(String(geo.lng));
   }
 
   function applyDurationYears(years: number) {
@@ -119,6 +133,9 @@ export default function RegisterPage() {
           regency,
           district,
           addressDetail,
+          catZone,
+          latitude,
+          longitude,
           category,
           permitNumber,
           permitDebitM3PerDay,
@@ -168,11 +185,11 @@ export default function RegisterPage() {
               <Droplets className="h-6 w-6" />
             </div>
             <div>
-              <h1 className="text-xl font-bold text-slate-900">
-                Pendaftaran Wajib Pajak (WP) Air Tanah
+              <h1 className="text-xl font-extrabold text-slate-900">
+                Pendaftaran Pelaku Usaha — AKUIFER
               </h1>
               <p className="text-xs text-slate-500">
-                Khusus pelaku usaha pengusahaan air tanah di wilayah Provinsi Sulawesi Barat
+                Patuh Izinnya, Terfasilitasi Usahanya, Terjaga Airnya • Khusus Provinsi Sulawesi Barat
               </p>
             </div>
           </div>
@@ -283,6 +300,51 @@ export default function RegisterPage() {
                     placeholder="Contoh: Jl. Yos Sudarso No. 12, Kel. Binanga"
                     className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm focus:border-sky-600 focus:outline-none focus:ring-2 focus:ring-sky-600/20"
                   />
+                </div>
+
+                <div className="grid gap-3 sm:grid-cols-3 pt-1">
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">
+                      Zona Cekungan Air Tanah (CAT)
+                    </label>
+                    <select
+                      value={catZone}
+                      onChange={(e) => setCatZone(e.target.value)}
+                      className="w-full rounded-xl border border-slate-300 bg-white px-2.5 py-2 text-xs"
+                    >
+                      {CAT_ZONE_OPTIONS.map((z) => (
+                        <option key={z} value={z}>
+                          {z}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">
+                      Latitude Sumur (Opsional)
+                    </label>
+                    <input
+                      type="number"
+                      step="0.0001"
+                      value={latitude}
+                      onChange={(e) => setLatitude(e.target.value)}
+                      placeholder="-2.6775"
+                      className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">
+                      Longitude Sumur (Opsional)
+                    </label>
+                    <input
+                      type="number"
+                      step="0.0001"
+                      value={longitude}
+                      onChange={(e) => setLongitude(e.target.value)}
+                      placeholder="118.8869"
+                      className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs"
+                    />
+                  </div>
                 </div>
               </div>
             </div>
