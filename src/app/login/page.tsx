@@ -8,8 +8,6 @@ import {
   LogIn,
   AlertCircle,
   ArrowLeft,
-  Shield,
-  Building2,
 } from "lucide-react";
 import { PasswordInput } from "@/components/PasswordInput";
 
@@ -49,12 +47,6 @@ export default function LoginPage() {
       setError("Tidak dapat terhubung ke server.");
       setLoading(false);
     }
-  }
-
-  function fillDemo(idVal: string, passVal: string) {
-    setIdentifier(idVal);
-    setPassword(passVal);
-    setError("");
   }
 
   return (
@@ -139,48 +131,6 @@ export default function LoginPage() {
             >
               Daftar WP di sini
             </Link>
-          </div>
-        </div>
-
-        {/* Quick Demo Access Box */}
-        <div className="mt-5 rounded-2xl border border-slate-200 bg-white/90 p-4 shadow-xs">
-          <div className="text-xs font-semibold uppercase tracking-wider text-slate-500 mb-3">
-            Akun Demo Cepat (Klik untuk Isi Otomatis)
-          </div>
-          <div className="grid gap-2">
-            <button
-              type="button"
-              onClick={() => fillDemo("admin@sulbarprov.go.id", "admin123")}
-              className="flex items-center justify-between rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-left text-xs hover:border-sky-300 hover:bg-sky-50/50 transition cursor-pointer"
-            >
-              <span className="flex items-center gap-2 font-semibold text-slate-800">
-                <Shield className="h-3.5 w-3.5 text-sky-700" />
-                Super Admin Sulawesi Barat
-              </span>
-              <span className="text-slate-500">admin@sulbarprov.go.id</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => fillDemo("amdk.mandar@sulbar.id", "wp123456")}
-              className="flex items-center justify-between rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-left text-xs hover:border-sky-300 hover:bg-sky-50/50 transition cursor-pointer"
-            >
-              <span className="flex items-center gap-2 font-semibold text-slate-800">
-                <Building2 className="h-3.5 w-3.5 text-teal-700" />
-                WP &gt;10 m³ (Izin ≤6 Bln)
-              </span>
-              <span className="text-slate-500">081342002002</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => fillDemo("depot.majene@sulbar.id", "wp123456")}
-              className="flex items-center justify-between rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-left text-xs hover:border-sky-300 hover:bg-sky-50/50 transition cursor-pointer"
-            >
-              <span className="flex items-center gap-2 font-semibold text-slate-800">
-                <Building2 className="h-3.5 w-3.5 text-emerald-700" />
-                WP ≤10 m³ (Depot Majene)
-              </span>
-              <span className="text-slate-500">085242004004</span>
-            </button>
           </div>
         </div>
       </div>
