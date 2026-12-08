@@ -25,6 +25,7 @@ import {
   ClipboardCheck,
   Printer,
   Send,
+  Menu,
 } from "lucide-react";
 import {
   ComplianceLevelBadge,
@@ -229,8 +230,9 @@ export function AdminDashboardClient({ adminName }: { adminName: string }) {
   const [replyText, setReplyText] = useState<Record<string, string>>({});
   const [replyingId, setReplyingId] = useState<string | null>(null);
 
-  // Detail modal
+  // Detail modal & mobile menu
   const [selectedWpId, setSelectedWpId] = useState<string | null>(null);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   function showToast(msg: string) {
     setToast(msg);
@@ -532,35 +534,74 @@ export function AdminDashboardClient({ adminName }: { adminName: string }) {
 
   if (!overview) return null;
 
+  const adminTabs = [
+    {
+      id: "overview" as const,
+      label: "Dashboard & Peta CAT",
+      icon: BarChart3,
+    },
+    {
+      id: "recap" as const,
+      label: `Kepatuhan (${overview.stats.totalWP})`,
+      icon: Users,
+    },
+    {
+      id: "verify" as const,
+      label: "Verifikasi Laporan",
+      icon: FileCheck2,
+      badge: overview.stats.pendingReportsTotal,
+    },
+    {
+      id: "permits" as const,
+      label: "Izin ≤ 6 Bln",
+      icon: AlertTriangle,
+      badge: overview.permitWarnings.length,
+    },
+    {
+      id: "fasilitasi" as const,
+      label: "Fasilitasi & NPAT",
+      icon: HandHelping,
+      badge: overview.stats.openServiceRequestsTotal,
+    },
+    {
+      id: "evaluasi" as const,
+      label: "Evaluasi & Triwulan",
+      icon: ClipboardCheck,
+    },
+  ];
+  const currentAdminTab =
+    adminTabs.find((t) => t.id === activeTab) || adminTabs[0];
+  const totalAlerts =
+    overview.stats.pendingReportsTotal +
+    overview.permitWarnings.length +
+    overview.stats.openServiceRequestsTotal;
+
   return (
-    <div className="min-h-screen bg-slate-50 flex flex-col">
+    <div className="min-h-screen bg-slate-50 flex flex-col overflow-x-hidden">
       {/* Header */}
       <header className="sticky top-0 z-30 border-b border-slate-200 bg-slate-900 text-white print:hidden">
-        <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-3.5 sm:px-6">
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-sky-500 to-teal-500 text-white shadow-sm">
+        <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-3.5 py-3 sm:px-6 sm:py-3.5">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="flex h-9 w-9 sm:h-10 sm:w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-sky-500 to-teal-500 text-white shadow-sm">
               <Droplets className="h-5 w-5" />
             </div>
-            <div>
-              <div className="flex items-center gap-2">
+            <div className="min-w-0">
+              <div className="flex items-center gap-1.5 flex-wrap">
                 <span className="text-sm font-extrabold tracking-tight">
                   AKUIFER
                 </span>
-                <span className="rounded-md bg-sky-500/20 border border-sky-400/30 px-2 py-0.5 text-[10px] font-bold text-sky-200">
-                  ADMIN ESDM–BAPENDA
+                <span className="rounded-md bg-sky-500/20 border border-sky-400/30 px-1.5 py-0.5 text-[10px] font-bold text-sky-200">
+                  ADMIN
                 </span>
               </div>
-              <div className="text-xs text-slate-400">
-                {adminName} •{" "}
-                <span className="italic text-teal-300">
-                  Patuh, Mudah, Terjaga
-                </span>
+              <div className="truncate text-[11px] sm:text-xs text-slate-400">
+                {adminName}
               </div>
             </div>
           </div>
 
-          <div className="flex items-center gap-2.5">
-            <div className="hidden sm:flex items-center gap-1.5 rounded-xl bg-slate-800 border border-slate-700 px-2.5 py-1.5">
+          <div className="flex items-center gap-2 shrink-0">
+            <div className="hidden md:flex items-center gap-1.5 rounded-xl bg-slate-800 border border-slate-700 px-2.5 py-1.5">
               <select
                 value={month}
                 onChange={(e) => setMonth(Number(e.target.value))}
@@ -588,66 +629,45 @@ export function AdminDashboardClient({ adminName }: { adminName: string }) {
             <button
               type="button"
               onClick={handleLogout}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-800 px-3 py-2 text-xs font-semibold text-slate-200 hover:bg-rose-600 hover:border-rose-500 hover:text-white transition cursor-pointer"
+              className="hidden md:inline-flex items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-800 px-3 py-2 text-xs font-semibold text-slate-200 hover:bg-rose-600 hover:border-rose-500 hover:text-white transition cursor-pointer"
             >
               <LogOut className="h-4 w-4" />
               Keluar
             </button>
+
+            {/* Mobile Hamburger Button (Menu Baris Tiga) */}
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen((v) => !v)}
+              aria-label="Buka menu Admin"
+              className="md:hidden relative inline-flex items-center justify-center rounded-xl border border-slate-700 bg-slate-800 p-2 text-white hover:bg-slate-700 cursor-pointer"
+            >
+              {mobileMenuOpen ? (
+                <X className="h-5 w-5" />
+              ) : (
+                <Menu className="h-5 w-5" />
+              )}
+              {!mobileMenuOpen && totalAlerts > 0 && (
+                <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-500 px-1 text-[9px] font-bold text-white">
+                  {totalAlerts}
+                </span>
+              )}
+            </button>
           </div>
         </div>
 
-        {/* Navigation Tabs */}
-        <div className="bg-white text-slate-700 border-t border-slate-200">
-          <div className="mx-auto flex max-w-7xl gap-1 overflow-x-auto px-4 sm:px-6">
-            {[
-              { id: "overview", label: "Dashboard & Peta CAT", icon: BarChart3 },
-              {
-                id: "recap",
-                label: `Kepatuhan (${overview.stats.totalWP})`,
-                icon: Users,
-              },
-              {
-                id: "verify",
-                label: "Verifikasi",
-                icon: FileCheck2,
-                badge: overview.stats.pendingReportsTotal,
-              },
-              {
-                id: "permits",
-                label: "Izin ≤ 6 Bln",
-                icon: AlertTriangle,
-                badge: overview.permitWarnings.length,
-              },
-              {
-                id: "fasilitasi",
-                label: "Fasilitasi",
-                icon: HandHelping,
-                badge: overview.stats.openServiceRequestsTotal,
-              },
-              {
-                id: "evaluasi",
-                label: "Evaluasi & Triwulan",
-                icon: ClipboardCheck,
-              },
-            ].map((t) => {
+        {/* Desktop Navigation Tabs */}
+        <div className="hidden md:block bg-white text-slate-700 border-t border-slate-200">
+          <div className="mx-auto flex max-w-7xl gap-1 overflow-x-auto px-6">
+            {adminTabs.map((t) => {
               const Icon = t.icon;
               const active = activeTab === t.id;
               return (
                 <button
                   key={t.id}
                   type="button"
-                  onClick={() =>
-                    setActiveTab(
-                      t.id as
-                        | "overview"
-                        | "recap"
-                        | "verify"
-                        | "permits"
-                        | "fasilitasi"
-                        | "evaluasi"
-                    )
-                  }
-                  className={`inline-flex items-center gap-2 whitespace-nowrap border-b-2 px-3.5 py-3 text-xs sm:text-sm font-semibold transition cursor-pointer ${
+                  onClick={() => setActiveTab(t.id)}
+                  className={`inline-flex items-center gap-2 whitespace-nowrap border-b-2 px-3.5 py-3 text-sm font-semibold transition cursor-pointer ${
                     active
                       ? "border-sky-700 text-sky-700"
                       : "border-transparent text-slate-500 hover:text-slate-800"
@@ -671,9 +691,107 @@ export function AdminDashboardClient({ adminName }: { adminName: string }) {
             })}
           </div>
         </div>
+
+        {/* Mobile Active Section Strip */}
+        <div className="md:hidden flex items-center justify-between bg-white text-slate-800 border-t border-slate-200 px-3.5 py-2 text-xs">
+          <span className="inline-flex items-center gap-1.5 font-bold text-sky-800 truncate">
+            <currentAdminTab.icon className="h-3.5 w-3.5 shrink-0" />
+            {currentAdminTab.label}
+          </span>
+          <button
+            type="button"
+            onClick={() => setMobileMenuOpen((v) => !v)}
+            className="shrink-0 text-[11px] font-semibold text-slate-600 underline cursor-pointer"
+          >
+            {mobileMenuOpen ? "Tutup Menu" : "Menu Admin"}
+          </button>
+        </div>
+
+        {/* Mobile Slide-Down Drawer */}
+        {mobileMenuOpen && (
+          <div className="md:hidden bg-white text-slate-800 border-t border-slate-200 px-3.5 py-3 shadow-xl space-y-2">
+            {/* Period Selector inside Mobile Menu */}
+            <div className="flex items-center justify-between gap-2 rounded-xl bg-slate-50 border border-slate-200 px-3 py-2 text-xs">
+              <span className="font-semibold text-slate-600">Periode:</span>
+              <div className="flex items-center gap-1.5">
+                <select
+                  value={month}
+                  onChange={(e) => setMonth(Number(e.target.value))}
+                  className="rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs font-semibold"
+                >
+                  {MONTH_NAMES_ID.map((m, idx) => (
+                    <option key={m} value={idx + 1}>
+                      {m}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  value={year}
+                  onChange={(e) => setYear(Number(e.target.value))}
+                  className="rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs font-semibold"
+                >
+                  {[CURRENT_YEAR - 1, CURRENT_YEAR, CURRENT_YEAR + 1].map((y) => (
+                    <option key={y} value={y}>
+                      {y}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            <div className="space-y-1">
+              {adminTabs.map((t) => {
+                const Icon = t.icon;
+                const active = activeTab === t.id;
+                return (
+                  <button
+                    key={t.id}
+                    type="button"
+                    onClick={() => {
+                      setActiveTab(t.id);
+                      setMobileMenuOpen(false);
+                    }}
+                    className={`w-full flex items-center justify-between rounded-xl px-3.5 py-2.5 text-sm font-semibold transition cursor-pointer ${
+                      active
+                        ? "bg-sky-50 text-sky-800 border border-sky-200"
+                        : "text-slate-700 hover:bg-slate-50"
+                    }`}
+                  >
+                    <span className="inline-flex items-center gap-2.5">
+                      <Icon className="h-4.5 w-4.5 shrink-0" />
+                      {t.label}
+                    </span>
+                    {typeof t.badge === "number" && t.badge > 0 && (
+                      <span
+                        className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${
+                          t.id === "permits"
+                            ? "bg-rose-100 text-rose-700"
+                            : "bg-amber-100 text-amber-800"
+                        }`}
+                      >
+                        {t.badge}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="pt-2 border-t border-slate-100">
+              <button
+                type="button"
+                onClick={handleLogout}
+                className="w-full flex items-center justify-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-sm font-semibold text-rose-700 cursor-pointer"
+              >
+                <LogOut className="h-4 w-4" />
+                Keluar dari Akun Admin
+              </button>
+            </div>
+          </div>
+        )}
       </header>
 
-      <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6 space-y-6">
+      <main className="mx-auto w-full max-w-7xl flex-1 px-3.5 py-4 sm:px-6 sm:py-6 space-y-5 sm:space-y-6">
         {toast && (
           <div className="rounded-xl border border-sky-200 bg-sky-50 px-4 py-3 text-sm font-medium text-sky-900 shadow-xs print:hidden">
             {toast}
@@ -725,17 +843,17 @@ export function AdminDashboardClient({ adminName }: { adminName: string }) {
         )}
 
         {/* KPI Cards */}
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 print:hidden">
-          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-slate-500">
-                Status Kepatuhan (3 Warna)
+        <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4 print:hidden">
+          <div className="rounded-2xl border border-slate-200 bg-white p-3.5 sm:p-5 shadow-xs">
+            <div className="flex items-center justify-between gap-1">
+              <span className="text-[11px] sm:text-xs font-semibold text-slate-500">
+                Status 3 Warna
               </span>
-              <Users className="h-4.5 w-4.5 text-sky-600" />
+              <Users className="h-4 w-4 text-sky-600 shrink-0" />
             </div>
-            <div className="mt-2 flex items-center gap-3 text-sm font-extrabold">
+            <div className="mt-2 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs sm:text-sm font-extrabold">
               <span className="text-emerald-600">
-                ● {overview.stats.complianceDistribution["Patuh"] || 0} Patuh
+                ● {overview.stats.complianceDistribution["Patuh"] || 0}
               </span>
               <span className="text-amber-600">
                 ● {overview.stats.complianceDistribution["Peringatan"] || 0}
@@ -744,65 +862,64 @@ export function AdminDashboardClient({ adminName }: { adminName: string }) {
                 ● {overview.stats.complianceDistribution["Tidak Patuh"] || 0}
               </span>
             </div>
-            <div className="mt-1.5 text-xs text-slate-500">
-              Total <strong>{overview.stats.totalWP}</strong> pelaku usaha •
-              Rata-rata skor <strong>{overview.stats.averageScore}</strong>
+            <div className="mt-1.5 text-[11px] sm:text-xs text-slate-500">
+              <strong>{overview.stats.totalWP}</strong> WP • Skor{" "}
+              <strong>{overview.stats.averageScore}</strong>
             </div>
           </div>
 
           <div
             onClick={() => setActiveTab("verify")}
-            className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs hover:border-amber-300 transition cursor-pointer"
+            className="rounded-2xl border border-slate-200 bg-white p-3.5 sm:p-5 shadow-xs hover:border-amber-300 transition cursor-pointer"
           >
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-slate-500">
-                Laporan Menunggu Verifikasi
+            <div className="flex items-center justify-between gap-1">
+              <span className="text-[11px] sm:text-xs font-semibold text-slate-500">
+                Perlu Verifikasi
               </span>
-              <Clock className="h-4.5 w-4.5 text-amber-600" />
+              <Clock className="h-4 w-4 text-amber-600 shrink-0" />
             </div>
-            <div className="mt-2 text-3xl font-extrabold text-amber-600">
+            <div className="mt-2 text-2xl sm:text-3xl font-extrabold text-amber-600">
               {overview.stats.pendingReportsTotal}
             </div>
-            <div className="mt-1.5 text-xs text-slate-500">
-              Klik untuk memverifikasi bukti WP
+            <div className="mt-1 text-[11px] sm:text-xs text-slate-500">
+              Laporan masuk WP
             </div>
           </div>
 
           <div
             onClick={() => setActiveTab("permits")}
-            className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs hover:border-rose-300 transition cursor-pointer"
+            className="rounded-2xl border border-slate-200 bg-white p-3.5 sm:p-5 shadow-xs hover:border-rose-300 transition cursor-pointer"
           >
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-slate-500">
-                Izin ≤ 6 Bln / Mati &amp; Over-Debit
+            <div className="flex items-center justify-between gap-1">
+              <span className="text-[11px] sm:text-xs font-semibold text-slate-500">
+                Izin ≤ 6 Bln / Mati
               </span>
-              <AlertTriangle className="h-4.5 w-4.5 text-rose-600" />
+              <AlertTriangle className="h-4 w-4 text-rose-600 shrink-0" />
             </div>
-            <div className="mt-2 text-3xl font-extrabold text-rose-600">
+            <div className="mt-2 text-2xl sm:text-3xl font-extrabold text-rose-600">
               {overview.permitWarnings.length}
             </div>
-            <div className="mt-1.5 text-xs text-slate-500">
-              ≤6 Bln: <strong>{overview.stats.expiringSoonCount}</strong> •
-              Mati: <strong>{overview.stats.expiredCount}</strong> • Over-debit:{" "}
-              <strong>{overview.stats.debitExceededCount}</strong>
+            <div className="mt-1 text-[11px] sm:text-xs text-slate-500">
+              ≤6 Bln: <strong>{overview.stats.expiringSoonCount}</strong> • Mati:{" "}
+              <strong>{overview.stats.expiredCount}</strong>
             </div>
           </div>
 
           <div
             onClick={() => setActiveTab("fasilitasi")}
-            className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs hover:border-sky-300 transition cursor-pointer"
+            className="rounded-2xl border border-slate-200 bg-white p-3.5 sm:p-5 shadow-xs hover:border-sky-300 transition cursor-pointer"
           >
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-slate-500">
-                Konsultasi &amp; Keberatan Aktif
+            <div className="flex items-center justify-between gap-1">
+              <span className="text-[11px] sm:text-xs font-semibold text-slate-500">
+                Tiket Fasilitasi
               </span>
-              <HandHelping className="h-4.5 w-4.5 text-teal-600" />
+              <HandHelping className="h-4 w-4 text-teal-600 shrink-0" />
             </div>
-            <div className="mt-2 text-3xl font-extrabold text-teal-700">
+            <div className="mt-2 text-2xl sm:text-3xl font-extrabold text-teal-700">
               {overview.stats.openServiceRequestsTotal}
             </div>
-            <div className="mt-1.5 text-xs text-slate-500">
-              Layanan fasilitasi pelaku usaha
+            <div className="mt-1 text-[11px] sm:text-xs text-slate-500">
+              Konsultasi &amp; keberatan
             </div>
           </div>
         </div>
@@ -1039,7 +1156,78 @@ export function AdminDashboardClient({ adminName }: { adminName: string }) {
               </select>
             </div>
 
-            <div className="overflow-x-auto rounded-xl border border-slate-200">
+            {/* Mobile Card List (Kepatuhan) */}
+            <div className="md:hidden space-y-3">
+              {filteredWp.length === 0 ? (
+                <div className="rounded-xl border border-dashed border-slate-300 py-8 text-center text-xs text-slate-400">
+                  Tidak ada pelaku usaha yang sesuai dengan filter.
+                </div>
+              ) : (
+                filteredWp.map((w) => (
+                  <div
+                    key={w.id}
+                    className="rounded-xl border border-slate-200 bg-slate-50/50 p-3.5 text-xs space-y-2.5"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="font-bold text-slate-900 truncate">
+                          {w.businessName}
+                        </div>
+                        <div className="text-[11px] text-slate-500">
+                          {w.ownerName} • {w.regency}
+                        </div>
+                        <div className="text-[11px] font-medium text-sky-700 mt-0.5">
+                          {w.catZone} •{" "}
+                          {w.category === "OVER_10" ? ">10 m³" : "≤10 m³"}
+                        </div>
+                      </div>
+                      <div className="text-right shrink-0">
+                        <div className="text-lg font-extrabold text-slate-900 leading-none">
+                          {w.score.totalScore}
+                          <span className="text-[11px] font-normal text-slate-400">
+                            /100
+                          </span>
+                        </div>
+                        <div className="mt-1">
+                          <ComplianceLevelBadge
+                            level={w.score.complianceLevel}
+                            color={w.score.statusColor}
+                          />
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-between gap-1.5 text-[11px]">
+                      <span className="text-slate-600">
+                        Izin s.d. <strong>{formatDateID(w.permitExpiryDate)}</strong>
+                      </span>
+                      <PermitStatusPill
+                        status={w.score.permitEvaluation.status}
+                        label={w.score.permitEvaluation.label}
+                      />
+                    </div>
+
+                    <ul className="rounded-lg bg-white border border-slate-200 p-2 space-y-0.5 text-[11px] text-slate-600">
+                      {w.score.reasons.map((r) => (
+                        <li key={r}>• {r}</li>
+                      ))}
+                    </ul>
+
+                    <button
+                      type="button"
+                      onClick={() => setSelectedWpId(w.id)}
+                      className="w-full inline-flex items-center justify-center gap-1.5 rounded-xl border border-sky-200 bg-white px-3 py-2 font-semibold text-sky-700 hover:bg-sky-50 cursor-pointer"
+                    >
+                      <Eye className="h-3.5 w-3.5" />
+                      Lihat Detail &amp; Kirim WA
+                    </button>
+                  </div>
+                ))
+              )}
+            </div>
+
+            {/* Desktop Table (Kepatuhan) */}
+            <div className="hidden md:block overflow-x-auto rounded-xl border border-slate-200">
               <table className="w-full text-left text-xs">
                 <thead className="bg-slate-50 text-slate-500 uppercase tracking-wider">
                   <tr>
@@ -1143,7 +1331,7 @@ export function AdminDashboardClient({ adminName }: { adminName: string }) {
                   perusahaan bila diperlukan.
                 </p>
               </div>
-              <div className="flex items-center gap-1.5 rounded-xl bg-slate-100 p-1">
+              <div className="grid grid-cols-2 sm:flex items-center gap-1.5 rounded-xl bg-slate-100 p-1 w-full sm:w-auto">
                 {[
                   { id: "PENDING", label: "Menunggu" },
                   { id: "APPROVED", label: "Disetujui" },
@@ -1638,8 +1826,60 @@ export function AdminDashboardClient({ adminName }: { adminName: string }) {
                 </div>
               </div>
 
+              {/* Mobile Card View (Evaluasi Triwulan) */}
+              <div className="md:hidden space-y-3 print:hidden">
+                {evaluation.rows.map((r) => (
+                  <div
+                    key={r.id}
+                    className="rounded-xl border border-slate-200 bg-slate-50/50 p-3.5 text-xs space-y-2"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <div className="font-bold text-slate-900">
+                          {r.businessName}
+                        </div>
+                        <div className="text-[11px] text-slate-500">
+                          {r.regency} • {r.catZone || "-"}
+                        </div>
+                      </div>
+                      <ComplianceLevelBadge
+                        level={r.complianceLevel}
+                        color={r.statusColor}
+                      />
+                    </div>
+                    <div className="grid grid-cols-2 gap-2 rounded-lg bg-white border border-slate-200 p-2 text-[11px]">
+                      <div>
+                        <div className="text-slate-400">Debit vs Izin</div>
+                        <div
+                          className={`font-bold ${
+                            r.isDebitExceeded ? "text-rose-700" : "text-slate-800"
+                          }`}
+                        >
+                          {r.debitStatusLabel}
+                        </div>
+                        <div className="text-slate-500">
+                          Q{evaluation.quarter}: {r.quarterlyDebitM3} m³
+                        </div>
+                      </div>
+                      <div className="text-right">
+                        <div className="text-slate-400">
+                          NPAT/Pajak Q{evaluation.quarter}
+                        </div>
+                        <div className="font-bold text-emerald-700">
+                          {formatRp(r.quarterlyTaxRp)}
+                        </div>
+                      </div>
+                    </div>
+                    <div className="text-[11px] text-slate-600">
+                      <strong>Rekomendasi:</strong>{" "}
+                      {r.recommendations.join(" • ")}
+                    </div>
+                  </div>
+                ))}
+              </div>
+
               {/* Evaluasi Debit vs Izin + Rekomendasi Tindak Lanjut Table */}
-              <div className="overflow-x-auto rounded-xl border border-slate-200">
+              <div className="hidden md:block print:block overflow-x-auto rounded-xl border border-slate-200">
                 <table className="w-full text-left text-xs">
                   <thead className="bg-slate-50 text-slate-500 uppercase">
                     <tr>

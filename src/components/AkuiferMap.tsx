@@ -14,6 +14,7 @@ import {
   RotateCcw,
   X,
   Activity,
+  SlidersHorizontal,
 } from "lucide-react";
 import { getDefaultCoordsForRegency } from "@/lib/cat-zones";
 import {
@@ -110,6 +111,7 @@ export function AkuiferMap({
 
   // Basemap & layer toggles
   const [basemap, setBasemap] = useState<"osm" | "satellite">("satellite");
+  const [showMobileControls, setShowMobileControls] = useState(false);
   const [showCatZones, setShowCatZones] = useState(true);
   const [showKabupaten, setShowKabupaten] = useState(true);
   const [showWpWells, setShowWpWells] = useState(true);
@@ -704,18 +706,18 @@ export function AkuiferMap({
 
       {/* Admin Template & Import Bar */}
       {allowCatUpload && (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-sky-200 bg-sky-50/70 px-3.5 py-2.5 text-xs">
+        <div className="rounded-xl border border-sky-200 bg-sky-50/70 p-3 sm:px-3.5 sm:py-2.5 text-xs space-y-2 sm:space-y-0 sm:flex sm:flex-wrap sm:items-center sm:justify-between gap-2">
           <div className="font-semibold text-sky-950">
-            Kelola Data Peta (ESDM Sulawesi Barat):
+            Kelola Data Peta (ESDM Sulbar):
           </div>
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-1.5 sm:gap-2">
             <button
               type="button"
               onClick={() => downloadTitikExcelTemplate()}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-sky-300 bg-white px-3 py-1.5 font-semibold text-sky-800 hover:bg-sky-100 transition cursor-pointer"
+              className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-sky-300 bg-white px-2.5 py-2 sm:py-1.5 text-[11px] sm:text-xs font-semibold text-sky-800 hover:bg-sky-100 transition cursor-pointer"
             >
-              <Download className="h-3.5 w-3.5" />
-              Unduh Template Excel (.xlsx)
+              <Download className="h-3.5 w-3.5 shrink-0" />
+              <span className="truncate">Template Excel</span>
             </button>
 
             <button
@@ -723,10 +725,10 @@ export function AkuiferMap({
               onClick={() =>
                 downloadTitikExcelTemplate(titikLayer?.geojson?.features)
               }
-              className="inline-flex items-center gap-1.5 rounded-lg border border-teal-300 bg-white px-3 py-1.5 font-semibold text-teal-800 hover:bg-teal-50 transition cursor-pointer"
+              className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-teal-300 bg-white px-2.5 py-2 sm:py-1.5 text-[11px] sm:text-xs font-semibold text-teal-800 hover:bg-teal-50 transition cursor-pointer"
             >
-              <FileSpreadsheet className="h-3.5 w-3.5" />
-              Ekspor {titikLayer?.featureCount || 0} Titik (.xlsx)
+              <FileSpreadsheet className="h-3.5 w-3.5 shrink-0" />
+              <span className="truncate">Ekspor ({titikLayer?.featureCount || 0})</span>
             </button>
 
             <button
@@ -736,15 +738,17 @@ export function AkuiferMap({
                 setImportFileName("");
                 setShowImportModal(true);
               }}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 font-semibold text-white hover:bg-emerald-700 transition cursor-pointer"
+              className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-emerald-600 px-2.5 py-2 sm:py-1.5 text-[11px] sm:text-xs font-semibold text-white hover:bg-emerald-700 transition cursor-pointer"
             >
-              <Upload className="h-3.5 w-3.5" />
-              Import Excel / CSV ke Peta
+              <Upload className="h-3.5 w-3.5 shrink-0" />
+              <span className="truncate">Import Excel/CSV</span>
             </button>
 
-            <label className="inline-flex items-center gap-1.5 rounded-lg bg-sky-700 px-3 py-1.5 font-semibold text-white hover:bg-sky-800 transition cursor-pointer">
-              <Layers className="h-3.5 w-3.5" />
-              {uploadingCat ? "Memproses..." : "Ganti Poligon CAT"}
+            <label className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-sky-700 px-2.5 py-2 sm:py-1.5 text-[11px] sm:text-xs font-semibold text-white hover:bg-sky-800 transition cursor-pointer">
+              <Layers className="h-3.5 w-3.5 shrink-0" />
+              <span className="truncate">
+                {uploadingCat ? "Memproses..." : "Ganti CAT"}
+              </span>
               <input
                 type="file"
                 accept=".geojson,.json,.kml,.kmz,.zip"
@@ -759,7 +763,7 @@ export function AkuiferMap({
                 type="button"
                 onClick={handleResetTitik}
                 title="Kembalikan ke 666 titik bawaan ESDM"
-                className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-slate-600 hover:bg-slate-100 cursor-pointer"
+                className="col-span-2 sm:col-span-1 inline-flex items-center justify-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-slate-600 hover:bg-slate-100 cursor-pointer"
               >
                 <RotateCcw className="h-3 w-3" />
                 Reset Bawaan
@@ -769,8 +773,46 @@ export function AkuiferMap({
         </div>
       )}
 
+      {/* Mobile Compact Map Bar */}
+      <div className="sm:hidden flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs">
+        <button
+          type="button"
+          onClick={() => setShowMobileControls((v) => !v)}
+          className="inline-flex items-center gap-1.5 font-semibold text-slate-700 cursor-pointer"
+        >
+          <SlidersHorizontal className="h-3.5 w-3.5 text-sky-600" />
+          {showMobileControls ? "Sembunyikan Layer" : "Layer & Filter Peta"}
+        </button>
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() =>
+              setBasemap((b) => (b === "satellite" ? "osm" : "satellite"))
+            }
+            className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-2 py-1 text-[11px] font-semibold text-slate-700 cursor-pointer"
+          >
+            <Globe className="h-3 w-3 text-sky-600" />
+            {basemap === "satellite" ? "Peta Jalan" : "Satelit"}
+          </button>
+          {catLayer && (
+            <button
+              type="button"
+              onClick={handleFitToCat}
+              className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-2 py-1 text-[11px] font-semibold text-slate-700 cursor-pointer"
+            >
+              <Focus className="h-3 w-3" />
+              CAT
+            </button>
+          )}
+        </div>
+      </div>
+
       {/* Layer Toggles & Filters */}
-      <div className="rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs space-y-2.5">
+      <div
+        className={`${
+          showMobileControls ? "block" : "hidden"
+        } sm:block rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs space-y-2.5`}
+      >
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-3">
             <label className="inline-flex items-center gap-1.5 font-semibold text-slate-700 cursor-pointer">
@@ -919,8 +961,8 @@ export function AkuiferMap({
       {/* Map Canvas */}
       <div
         ref={containerRef}
-        style={{ height }}
-        className="w-full rounded-2xl border border-slate-200 overflow-hidden z-10 relative"
+        style={{ ["--map-h" as string]: height }}
+        className="w-full h-[350px] sm:h-[var(--map-h)] rounded-2xl border border-slate-200 overflow-hidden z-10 relative"
       />
 
       {/* Modal Import Excel / CSV */}

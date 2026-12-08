@@ -22,6 +22,8 @@ import {
   HandHelping,
   Send,
   Gauge,
+  Menu,
+  X,
 } from "lucide-react";
 import {
   ComplianceLevelBadge,
@@ -125,6 +127,7 @@ export function WpDashboardClient() {
   );
   const [loading, setLoading] = useState(true);
   const [showNotifPanel, setShowNotifPanel] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [modalIndicator, setModalIndicator] =
     useState<ReportIndicatorType | null>(null);
   const [toast, setToast] = useState<string | null>(null);
@@ -293,17 +296,30 @@ export function WpDashboardClient() {
   const permitEval = data.score.permitEvaluation;
   const debitEval = data.score.debitEvaluation;
 
+  const wpTabs = [
+    { id: "dashboard" as const, label: "Kepatuhan & Skor", icon: CheckCircle2 },
+    { id: "map" as const, label: "Peta CAT & Sumur", icon: MapIcon },
+    { id: "fasilitasi" as const, label: "Fasilitasi & NPAT", icon: HandHelping },
+    {
+      id: "history" as const,
+      label: `Riwayat Laporan (${data.reports.length})`,
+      icon: FileText,
+    },
+    { id: "profile" as const, label: "Profil & Izin", icon: Building2 },
+  ];
+  const currentTabObj = wpTabs.find((t) => t.id === activeTab) || wpTabs[0];
+
   return (
-    <div className="min-h-screen bg-slate-50 flex flex-col">
+    <div className="min-h-screen bg-slate-50 flex flex-col overflow-x-hidden">
       {/* Top Header */}
       <header className="sticky top-0 z-30 border-b border-slate-200 bg-white">
-        <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3 sm:px-6">
-          <div className="flex items-center gap-3 min-w-0">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-sky-600 to-teal-600 text-white">
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-3.5 py-2.5 sm:px-6 sm:py-3">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="flex h-9 w-9 sm:h-10 sm:w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-sky-600 to-teal-600 text-white">
               <Droplets className="h-5 w-5" />
             </div>
             <div className="min-w-0">
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-1.5">
                 <span className="text-xs font-extrabold tracking-wide text-sky-700">
                   AKUIFER
                 </span>
@@ -314,7 +330,7 @@ export function WpDashboardClient() {
               <div className="truncate text-sm font-bold text-slate-900">
                 {data.business.businessName}
               </div>
-              <div className="flex items-center gap-2 text-xs text-slate-500">
+              <div className="hidden sm:flex items-center gap-2 text-xs text-slate-500">
                 <span className="truncate">
                   {data.business.regency}, {SULBAR_PROVINCE}
                 </span>
@@ -326,12 +342,15 @@ export function WpDashboardClient() {
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             {/* Notification Bell */}
             <div className="relative">
               <button
                 type="button"
-                onClick={() => setShowNotifPanel((p) => !p)}
+                onClick={() => {
+                  setShowNotifPanel((p) => !p);
+                  setMobileMenuOpen(false);
+                }}
                 className="relative rounded-xl border border-slate-200 bg-white p-2 text-slate-600 hover:bg-slate-50 cursor-pointer"
                 title="Notifikasi"
               >
@@ -344,20 +363,29 @@ export function WpDashboardClient() {
               </button>
 
               {showNotifPanel && (
-                <div className="absolute right-0 mt-2 w-80 sm:w-96 rounded-2xl border border-slate-200 bg-white p-4 shadow-xl z-40">
+                <div className="fixed inset-x-3 top-16 sm:absolute sm:inset-x-auto sm:right-0 sm:top-auto sm:mt-2 sm:w-96 rounded-2xl border border-slate-200 bg-white p-4 shadow-xl z-40">
                   <div className="flex items-center justify-between border-b border-slate-100 pb-2.5 mb-2.5">
                     <span className="text-sm font-bold text-slate-900">
                       Notifikasi ({unreadCount} baru)
                     </span>
-                    {unreadCount > 0 && (
+                    <div className="flex items-center gap-2">
+                      {unreadCount > 0 && (
+                        <button
+                          type="button"
+                          onClick={markAllNotifRead}
+                          className="text-xs font-semibold text-sky-700 hover:underline cursor-pointer"
+                        >
+                          Tandai dibaca
+                        </button>
+                      )}
                       <button
                         type="button"
-                        onClick={markAllNotifRead}
-                        className="text-xs font-semibold text-sky-700 hover:underline cursor-pointer"
+                        onClick={() => setShowNotifPanel(false)}
+                        className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 cursor-pointer"
                       >
-                        Tandai semua dibaca
+                        <X className="h-4 w-4" />
                       </button>
-                    )}
+                    </div>
                   </div>
                   <div className="max-h-72 space-y-2 overflow-y-auto">
                     {data.notifications.length === 0 ? (
@@ -389,46 +417,45 @@ export function WpDashboardClient() {
               )}
             </div>
 
+            {/* Desktop Logout */}
             <button
               type="button"
               onClick={handleLogout}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-rose-50 hover:text-rose-700 hover:border-rose-200 transition cursor-pointer"
+              className="hidden md:inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-rose-50 hover:text-rose-700 hover:border-rose-200 transition cursor-pointer"
             >
               <LogOut className="h-4 w-4" />
-              <span className="hidden sm:inline">Keluar</span>
+              Keluar
+            </button>
+
+            {/* Mobile Hamburger Button (Menu Baris Tiga) */}
+            <button
+              type="button"
+              onClick={() => {
+                setMobileMenuOpen((p) => !p);
+                setShowNotifPanel(false);
+              }}
+              aria-label="Buka menu navigasi"
+              className="md:hidden inline-flex items-center justify-center rounded-xl border border-slate-200 bg-white p-2 text-slate-700 hover:bg-slate-50 cursor-pointer"
+            >
+              {mobileMenuOpen ? (
+                <X className="h-5 w-5" />
+              ) : (
+                <Menu className="h-5 w-5" />
+              )}
             </button>
           </div>
         </div>
 
-        {/* Navigation Tabs */}
-        <div className="mx-auto max-w-6xl px-4 sm:px-6 flex gap-1 overflow-x-auto border-t border-slate-100">
-          {[
-            { id: "dashboard", label: "Kepatuhan & Skor", icon: CheckCircle2 },
-            { id: "map", label: "Peta CAT & Sumur", icon: MapIcon },
-            { id: "fasilitasi", label: "Fasilitasi & NPAT", icon: HandHelping },
-            {
-              id: "history",
-              label: `Riwayat Laporan (${data.reports.length})`,
-              icon: FileText,
-            },
-            { id: "profile", label: "Profil & Izin", icon: Building2 },
-          ].map((tab) => {
+        {/* Desktop Navigation Tabs */}
+        <div className="hidden md:flex mx-auto max-w-6xl px-6 gap-1 border-t border-slate-100">
+          {wpTabs.map((tab) => {
             const Icon = tab.icon;
             const active = activeTab === tab.id;
             return (
               <button
                 key={tab.id}
                 type="button"
-                onClick={() =>
-                  setActiveTab(
-                    tab.id as
-                      | "dashboard"
-                      | "map"
-                      | "fasilitasi"
-                      | "history"
-                      | "profile"
-                  )
-                }
+                onClick={() => setActiveTab(tab.id)}
                 className={`inline-flex items-center gap-2 whitespace-nowrap border-b-2 px-4 py-3 text-sm font-semibold transition cursor-pointer ${
                   active
                     ? "border-sky-700 text-sky-700"
@@ -441,9 +468,65 @@ export function WpDashboardClient() {
             );
           })}
         </div>
+
+        {/* Mobile Active Section Strip */}
+        <div className="md:hidden flex items-center justify-between border-t border-slate-100 bg-slate-50/90 px-3.5 py-2 text-xs">
+          <span className="inline-flex items-center gap-1.5 font-bold text-sky-800">
+            <currentTabObj.icon className="h-3.5 w-3.5" />
+            {currentTabObj.label}
+          </span>
+          <button
+            type="button"
+            onClick={() => setMobileMenuOpen((p) => !p)}
+            className="text-[11px] font-semibold text-slate-600 underline cursor-pointer"
+          >
+            {mobileMenuOpen ? "Tutup Menu" : "Ganti Menu"}
+          </button>
+        </div>
+
+        {/* Mobile Slide-Down Drawer Menu */}
+        {mobileMenuOpen && (
+          <div className="md:hidden border-t border-slate-200 bg-white px-3.5 py-3 shadow-lg space-y-1.5">
+            <div className="px-2 pb-1.5 text-[11px] text-slate-500 border-b border-slate-100">
+              {data.business.regency} • {getCategoryLabel(data.business.category)}
+            </div>
+            {wpTabs.map((tab) => {
+              const Icon = tab.icon;
+              const active = activeTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => {
+                    setActiveTab(tab.id);
+                    setMobileMenuOpen(false);
+                  }}
+                  className={`w-full flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-semibold transition cursor-pointer ${
+                    active
+                      ? "bg-sky-50 text-sky-800 border border-sky-200"
+                      : "text-slate-700 hover:bg-slate-50"
+                  }`}
+                >
+                  <Icon className="h-4.5 w-4.5 shrink-0" />
+                  <span>{tab.label}</span>
+                </button>
+              );
+            })}
+            <div className="pt-2 border-t border-slate-100">
+              <button
+                type="button"
+                onClick={handleLogout}
+                className="w-full flex items-center justify-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-sm font-semibold text-rose-700 cursor-pointer"
+              >
+                <LogOut className="h-4 w-4" />
+                Keluar dari Akun
+              </button>
+            </div>
+          </div>
+        )}
       </header>
 
-      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6 space-y-6">
+      <main className="mx-auto w-full max-w-6xl flex-1 px-3.5 py-4 sm:px-6 sm:py-6 space-y-5 sm:space-y-6">
         {toast && (
           <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800 shadow-xs">
             {toast}
@@ -997,67 +1080,116 @@ export function WpDashboardClient() {
                 &amp; Skor.
               </div>
             ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-sm">
-                  <thead>
-                    <tr className="border-b border-slate-200 text-xs uppercase tracking-wider text-slate-500">
-                      <th className="py-3 pr-4">Indikator</th>
-                      <th className="py-3 px-4">Periode</th>
-                      <th className="py-3 px-4">Ringkasan Data</th>
-                      <th className="py-3 px-4">Bukti</th>
-                      <th className="py-3 px-4">Status</th>
-                      <th className="py-3 pl-4">Catatan Admin</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {data.reports.map((rep) => {
-                      const def = INDICATORS_OVER_10.find(
-                        (i) => i.key === rep.indicatorType
-                      );
-                      return (
-                        <tr key={rep.id} className="hover:bg-slate-50/70">
-                          <td className="py-3.5 pr-4 font-semibold text-slate-900">
-                            {def?.shortLabel || rep.indicatorType}
-                          </td>
-                          <td className="py-3.5 px-4 whitespace-nowrap text-slate-600">
-                            {MONTH_NAMES_ID[rep.periodMonth - 1]} {rep.periodYear}
-                          </td>
-                          <td className="py-3.5 px-4 text-slate-700">
-                            {rep.summaryText}
-                          </td>
-                          <td className="py-3.5 px-4 whitespace-nowrap">
-                            {rep.attachmentUrl ? (
-                              <a
-                                href={rep.attachmentUrl}
-                                target="_blank"
-                                rel="noreferrer"
-                                className="inline-flex items-center gap-1 text-xs font-semibold text-sky-700 hover:underline"
-                              >
-                                Lihat File
-                                <ExternalLink className="h-3.5 w-3.5" />
-                              </a>
-                            ) : (
-                              <span className="text-xs text-slate-400">
-                                Tidak ada
-                              </span>
-                            )}
-                          </td>
-                          <td className="py-3.5 px-4 whitespace-nowrap">
-                            <ReportStatusBadge status={rep.status} />
-                          </td>
-                          <td className="py-3.5 pl-4 text-xs text-slate-600 max-w-xs">
-                            {rep.adminNotes || (
-                              <span className="inline-flex items-center gap-1 text-slate-400">
-                                <Clock className="h-3 w-3" /> -
-                              </span>
-                            )}
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
+              <>
+                {/* Mobile Card View */}
+                <div className="md:hidden space-y-3">
+                  {data.reports.map((rep) => {
+                    const def = INDICATORS_OVER_10.find(
+                      (i) => i.key === rep.indicatorType
+                    );
+                    return (
+                      <div
+                        key={rep.id}
+                        className="rounded-xl border border-slate-200 bg-slate-50/50 p-3.5 text-xs space-y-2"
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <div>
+                            <div className="font-bold text-slate-900">
+                              {def?.shortLabel || rep.indicatorType}
+                            </div>
+                            <div className="text-[11px] text-slate-500">
+                              {MONTH_NAMES_ID[rep.periodMonth - 1]}{" "}
+                              {rep.periodYear}
+                            </div>
+                          </div>
+                          <ReportStatusBadge status={rep.status} />
+                        </div>
+                        <div className="text-slate-700">{rep.summaryText}</div>
+                        {rep.adminNotes && (
+                          <div className="rounded-lg bg-white border border-slate-200 p-2 text-[11px] text-slate-600">
+                            <strong>Catatan Admin:</strong> {rep.adminNotes}
+                          </div>
+                        )}
+                        {rep.attachmentUrl && (
+                          <a
+                            href={rep.attachmentUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="inline-flex items-center gap-1 font-semibold text-sky-700 hover:underline"
+                          >
+                            Lihat Bukti Lampiran
+                            <ExternalLink className="h-3.5 w-3.5" />
+                          </a>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {/* Desktop Table View */}
+                <div className="hidden md:block overflow-x-auto">
+                  <table className="w-full text-left text-sm">
+                    <thead>
+                      <tr className="border-b border-slate-200 text-xs uppercase tracking-wider text-slate-500">
+                        <th className="py-3 pr-4">Indikator</th>
+                        <th className="py-3 px-4">Periode</th>
+                        <th className="py-3 px-4">Ringkasan Data</th>
+                        <th className="py-3 px-4">Bukti</th>
+                        <th className="py-3 px-4">Status</th>
+                        <th className="py-3 pl-4">Catatan Admin</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {data.reports.map((rep) => {
+                        const def = INDICATORS_OVER_10.find(
+                          (i) => i.key === rep.indicatorType
+                        );
+                        return (
+                          <tr key={rep.id} className="hover:bg-slate-50/70">
+                            <td className="py-3.5 pr-4 font-semibold text-slate-900">
+                              {def?.shortLabel || rep.indicatorType}
+                            </td>
+                            <td className="py-3.5 px-4 whitespace-nowrap text-slate-600">
+                              {MONTH_NAMES_ID[rep.periodMonth - 1]}{" "}
+                              {rep.periodYear}
+                            </td>
+                            <td className="py-3.5 px-4 text-slate-700">
+                              {rep.summaryText}
+                            </td>
+                            <td className="py-3.5 px-4 whitespace-nowrap">
+                              {rep.attachmentUrl ? (
+                                <a
+                                  href={rep.attachmentUrl}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  className="inline-flex items-center gap-1 text-xs font-semibold text-sky-700 hover:underline"
+                                >
+                                  Lihat File
+                                  <ExternalLink className="h-3.5 w-3.5" />
+                                </a>
+                              ) : (
+                                <span className="text-xs text-slate-400">
+                                  Tidak ada
+                                </span>
+                              )}
+                            </td>
+                            <td className="py-3.5 px-4 whitespace-nowrap">
+                              <ReportStatusBadge status={rep.status} />
+                            </td>
+                            <td className="py-3.5 pl-4 text-xs text-slate-600 max-w-xs">
+                              {rep.adminNotes || (
+                                <span className="inline-flex items-center gap-1 text-slate-400">
+                                  <Clock className="h-3 w-3" /> -
+                                </span>
+                              )}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </>
             )}
           </div>
         )}

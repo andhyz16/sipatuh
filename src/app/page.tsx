@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import {
-  Droplets,
   ShieldCheck,
   Map,
   HandHelping,
@@ -13,6 +12,7 @@ import {
 } from "lucide-react";
 import { getSession } from "@/lib/auth";
 import { INDICATORS_OVER_10, INDICATORS_UNDER_10 } from "@/lib/scoring";
+import { PublicNavbar } from "@/components/PublicNavbar";
 
 export default async function HomePage() {
   const session = await getSession();
@@ -24,44 +24,13 @@ export default async function HomePage() {
   }
 
   return (
-    <div className="min-h-screen flex flex-col bg-slate-50">
-      {/* Top Navbar */}
-      <header className="sticky top-0 z-30 border-b border-slate-200/80 bg-white/95 backdrop-blur">
-        <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3.5 sm:px-6">
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-sky-600 to-teal-600 text-white shadow-sm">
-              <Droplets className="h-5 w-5" />
-            </div>
-            <div>
-              <div className="text-base font-extrabold tracking-tight text-slate-900 leading-none">
-                AKUIFER
-              </div>
-              <div className="text-[11px] font-medium text-teal-700 mt-0.5">
-                Patuh, Mudah, Terjaga
-              </div>
-            </div>
-          </div>
-          <div className="flex items-center gap-2.5">
-            <Link
-              href="/login"
-              className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 transition"
-            >
-              Masuk
-            </Link>
-            <Link
-              href="/register"
-              className="rounded-xl bg-sky-700 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-sky-800 transition"
-            >
-              Daftar WP
-            </Link>
-          </div>
-        </div>
-      </header>
+    <div className="min-h-screen flex flex-col bg-slate-50 overflow-x-hidden">
+      <PublicNavbar />
 
       {/* Hero Section */}
       <main className="flex-1">
         <section className="relative overflow-hidden bg-gradient-to-br from-slate-900 via-sky-950 to-teal-950 text-white">
-          <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6 lg:py-20">
+          <div className="mx-auto max-w-6xl px-4 py-10 sm:py-16 sm:px-6 lg:py-20">
             <div className="grid gap-10 lg:grid-cols-12 lg:items-center">
               <div className="lg:col-span-7">
                 <div className="inline-flex items-center gap-2 rounded-full border border-sky-400/30 bg-sky-500/15 px-3.5 py-1 text-xs font-semibold text-sky-200 mb-4">
@@ -82,17 +51,17 @@ export default async function HomePage() {
                   untuk memfasilitasi pelaku usaha dan mengevaluasi kelestarian
                   air tanah di Provinsi Sulawesi Barat secara transparan.
                 </p>
-                <div className="mt-8 flex flex-wrap gap-3">
+                <div className="mt-6 sm:mt-8 flex flex-col sm:flex-row gap-3">
                   <Link
                     href="/login"
-                    className="inline-flex items-center gap-2 rounded-xl bg-sky-500 px-6 py-3 text-sm font-semibold text-white shadow-lg shadow-sky-900/40 hover:bg-sky-400 transition"
+                    className="inline-flex items-center justify-center gap-2 rounded-xl bg-sky-500 px-6 py-3 text-sm font-semibold text-white shadow-lg shadow-sky-900/40 hover:bg-sky-400 transition"
                   >
                     Masuk ke Portal (WP / Admin)
                     <ArrowRight className="h-4 w-4" />
                   </Link>
                   <Link
                     href="/register"
-                    className="inline-flex items-center gap-2 rounded-xl border border-white/25 bg-white/10 px-6 py-3 text-sm font-semibold text-white hover:bg-white/15 transition"
+                    className="inline-flex items-center justify-center gap-2 rounded-xl border border-white/25 bg-white/10 px-6 py-3 text-sm font-semibold text-white hover:bg-white/15 transition"
                   >
                     <Building2 className="h-4 w-4" />
                     Pendaftaran WP Baru
@@ -166,7 +135,7 @@ export default async function HomePage() {
         </section>
 
         {/* Scoring Breakdown Comparison */}
-        <section className="mx-auto max-w-6xl px-4 py-14 sm:px-6">
+        <section id="indikator" className="mx-auto max-w-6xl px-4 py-10 sm:py-14 sm:px-6">
           <div className="text-center max-w-2xl mx-auto mb-10">
             <h2 className="text-2xl font-bold text-slate-900">
               Indikator Penilaian &amp; Status Kepatuhan AKUIFER

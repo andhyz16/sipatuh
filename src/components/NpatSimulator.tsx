@@ -136,7 +136,7 @@ export function NpatSimulator() {
         </div>
 
         {/* Sub-navigation */}
-        <div className="flex flex-wrap gap-1.5 border-b border-slate-100 pb-2 print:hidden">
+        <div className="grid grid-cols-1 sm:flex sm:flex-wrap gap-1.5 border-b border-slate-100 pb-2 print:hidden">
           {[
             { id: "calc", label: "Kalkulator Simulasi", icon: Calculator },
             {
@@ -221,10 +221,10 @@ export function NpatSimulator() {
               </div>
 
               {/* Golongan Badge + Volume + % Tarif Pajak */}
-              <div className="grid grid-cols-3 gap-2.5">
-                <div className="rounded-xl border border-sky-200 bg-sky-50 px-3 py-2 flex flex-col justify-center items-center">
-                  <span className="text-[10px] font-bold uppercase text-sky-700">
-                    Golongan
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                <div className="col-span-2 sm:col-span-1 rounded-xl border border-sky-200 bg-sky-50 px-3 py-2 flex sm:flex-col justify-between sm:justify-center items-center">
+                  <span className="text-[11px] sm:text-[10px] font-bold uppercase text-sky-700">
+                    Golongan Terbentuk
                   </span>
                   <span className="text-xl font-extrabold text-sky-900">
                     {result.golongan}
