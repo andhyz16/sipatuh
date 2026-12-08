@@ -825,6 +825,7 @@ export function AdminDashboardClient({ adminName }: { adminName: string }) {
               </div>
               <AkuiferMap
                 height="440px"
+                allowCatUpload={true}
                 wells={overview.wpRecap.map((w) => ({
                   id: w.id,
                   businessName: w.businessName,

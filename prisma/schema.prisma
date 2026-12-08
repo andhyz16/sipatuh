@@ -95,3 +95,16 @@ model Notification {
 
   @@index([userId, isRead])
 }
+
+model MapLayer {
+  id           String   @id @default(cuid())
+  key          String   @unique // e.g. "CAT_SULBAR"
+  name         String
+  sourceFormat String   // "geojson" | "kml" | "kmz" | "shapefile"
+  fileName     String
+  featureCount Int      @default(0)
+  geojsonText  String
+  updatedById  String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
