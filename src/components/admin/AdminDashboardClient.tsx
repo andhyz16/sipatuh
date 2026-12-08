@@ -856,87 +856,89 @@ export function AdminDashboardClient({ adminName }: { adminName: string }) {
           </div>
         )}
 
-        {/* KPI Cards */}
-        <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4 print:hidden">
-          <div className="rounded-2xl border border-slate-200 bg-white p-3.5 sm:p-5 shadow-xs">
-            <div className="flex items-center justify-between gap-1">
-              <span className="text-[11px] sm:text-xs font-semibold text-slate-500">
-                Status 3 Warna
-              </span>
-              <Users className="h-4 w-4 text-sky-600 shrink-0" />
+        {/* KPI Cards — Hanya tampil di menu Dashboard & Peta CAT */}
+        {activeTab === "overview" && (
+          <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4 print:hidden">
+            <div className="rounded-2xl border border-slate-200 bg-white p-3.5 sm:p-5 shadow-xs">
+              <div className="flex items-center justify-between gap-1">
+                <span className="text-[11px] sm:text-xs font-semibold text-slate-500">
+                  Status 3 Warna
+                </span>
+                <Users className="h-4 w-4 text-sky-600 shrink-0" />
+              </div>
+              <div className="mt-2 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs sm:text-sm font-extrabold">
+                <span className="text-emerald-600">
+                  ● {overview.stats.complianceDistribution["Patuh"] || 0}
+                </span>
+                <span className="text-amber-600">
+                  ● {overview.stats.complianceDistribution["Peringatan"] || 0}
+                </span>
+                <span className="text-rose-600">
+                  ● {overview.stats.complianceDistribution["Tidak Patuh"] || 0}
+                </span>
+              </div>
+              <div className="mt-1.5 text-[11px] sm:text-xs text-slate-500">
+                <strong>{overview.stats.totalWP}</strong> WP • Skor{" "}
+                <strong>{overview.stats.averageScore}</strong>
+              </div>
             </div>
-            <div className="mt-2 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs sm:text-sm font-extrabold">
-              <span className="text-emerald-600">
-                ● {overview.stats.complianceDistribution["Patuh"] || 0}
-              </span>
-              <span className="text-amber-600">
-                ● {overview.stats.complianceDistribution["Peringatan"] || 0}
-              </span>
-              <span className="text-rose-600">
-                ● {overview.stats.complianceDistribution["Tidak Patuh"] || 0}
-              </span>
-            </div>
-            <div className="mt-1.5 text-[11px] sm:text-xs text-slate-500">
-              <strong>{overview.stats.totalWP}</strong> WP • Skor{" "}
-              <strong>{overview.stats.averageScore}</strong>
-            </div>
-          </div>
 
-          <div
-            onClick={() => setActiveTab("verify")}
-            className="rounded-2xl border border-slate-200 bg-white p-3.5 sm:p-5 shadow-xs hover:border-amber-300 transition cursor-pointer"
-          >
-            <div className="flex items-center justify-between gap-1">
-              <span className="text-[11px] sm:text-xs font-semibold text-slate-500">
-                Perlu Verifikasi
-              </span>
-              <Clock className="h-4 w-4 text-amber-600 shrink-0" />
+            <div
+              onClick={() => setActiveTab("verify")}
+              className="rounded-2xl border border-slate-200 bg-white p-3.5 sm:p-5 shadow-xs hover:border-amber-300 transition cursor-pointer"
+            >
+              <div className="flex items-center justify-between gap-1">
+                <span className="text-[11px] sm:text-xs font-semibold text-slate-500">
+                  Perlu Verifikasi
+                </span>
+                <Clock className="h-4 w-4 text-amber-600 shrink-0" />
+              </div>
+              <div className="mt-2 text-2xl sm:text-3xl font-extrabold text-amber-600">
+                {overview.stats.pendingReportsTotal}
+              </div>
+              <div className="mt-1 text-[11px] sm:text-xs text-slate-500">
+                Laporan masuk WP
+              </div>
             </div>
-            <div className="mt-2 text-2xl sm:text-3xl font-extrabold text-amber-600">
-              {overview.stats.pendingReportsTotal}
-            </div>
-            <div className="mt-1 text-[11px] sm:text-xs text-slate-500">
-              Laporan masuk WP
-            </div>
-          </div>
 
-          <div
-            onClick={() => setActiveTab("permits")}
-            className="rounded-2xl border border-slate-200 bg-white p-3.5 sm:p-5 shadow-xs hover:border-rose-300 transition cursor-pointer"
-          >
-            <div className="flex items-center justify-between gap-1">
-              <span className="text-[11px] sm:text-xs font-semibold text-slate-500">
-                Izin ≤ 6 Bln / Mati
-              </span>
-              <AlertTriangle className="h-4 w-4 text-rose-600 shrink-0" />
+            <div
+              onClick={() => setActiveTab("permits")}
+              className="rounded-2xl border border-slate-200 bg-white p-3.5 sm:p-5 shadow-xs hover:border-rose-300 transition cursor-pointer"
+            >
+              <div className="flex items-center justify-between gap-1">
+                <span className="text-[11px] sm:text-xs font-semibold text-slate-500">
+                  Izin ≤ 6 Bln / Mati
+                </span>
+                <AlertTriangle className="h-4 w-4 text-rose-600 shrink-0" />
+              </div>
+              <div className="mt-2 text-2xl sm:text-3xl font-extrabold text-rose-600">
+                {overview.permitWarnings.length}
+              </div>
+              <div className="mt-1 text-[11px] sm:text-xs text-slate-500">
+                ≤6 Bln: <strong>{overview.stats.expiringSoonCount}</strong> • Mati:{" "}
+                <strong>{overview.stats.expiredCount}</strong>
+              </div>
             </div>
-            <div className="mt-2 text-2xl sm:text-3xl font-extrabold text-rose-600">
-              {overview.permitWarnings.length}
-            </div>
-            <div className="mt-1 text-[11px] sm:text-xs text-slate-500">
-              ≤6 Bln: <strong>{overview.stats.expiringSoonCount}</strong> • Mati:{" "}
-              <strong>{overview.stats.expiredCount}</strong>
-            </div>
-          </div>
 
-          <div
-            onClick={() => setActiveTab("fasilitasi")}
-            className="rounded-2xl border border-slate-200 bg-white p-3.5 sm:p-5 shadow-xs hover:border-sky-300 transition cursor-pointer"
-          >
-            <div className="flex items-center justify-between gap-1">
-              <span className="text-[11px] sm:text-xs font-semibold text-slate-500">
-                Tiket Fasilitasi
-              </span>
-              <HandHelping className="h-4 w-4 text-teal-600 shrink-0" />
-            </div>
-            <div className="mt-2 text-2xl sm:text-3xl font-extrabold text-teal-700">
-              {overview.stats.openServiceRequestsTotal}
-            </div>
-            <div className="mt-1 text-[11px] sm:text-xs text-slate-500">
-              Konsultasi &amp; keberatan
+            <div
+              onClick={() => setActiveTab("fasilitasi")}
+              className="rounded-2xl border border-slate-200 bg-white p-3.5 sm:p-5 shadow-xs hover:border-sky-300 transition cursor-pointer"
+            >
+              <div className="flex items-center justify-between gap-1">
+                <span className="text-[11px] sm:text-xs font-semibold text-slate-500">
+                  Tiket Fasilitasi
+                </span>
+                <HandHelping className="h-4 w-4 text-teal-600 shrink-0" />
+              </div>
+              <div className="mt-2 text-2xl sm:text-3xl font-extrabold text-teal-700">
+                {overview.stats.openServiceRequestsTotal}
+              </div>
+              <div className="mt-1 text-[11px] sm:text-xs text-slate-500">
+                Konsultasi &amp; keberatan
+              </div>
             </div>
           </div>
-        </div>
+        )}
 
         {/* TAB 1: DASHBOARD & PETA CAT */}
         {activeTab === "overview" && (
