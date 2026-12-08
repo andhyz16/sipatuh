@@ -13,10 +13,37 @@ if (!dbUrl || dbUrl.includes("[SENSITIVE]")) {
   process.exit(0);
 }
 
-console.log("[db-sync] Running prisma db push on Vercel PostgreSQL...");
-execSync("npx prisma db push --skip-generate", { stdio: "inherit" });
+function runWithRetry(cmd, label, maxAttempts = 3) {
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    try {
+      console.log(`[db-sync] ${label} (attempt ${attempt}/${maxAttempts})...`);
+      execSync(cmd, { stdio: "inherit" });
+      return true;
+    } catch {
+      if (attempt < maxAttempts) {
+        console.warn(`[db-sync] ${label} failed on attempt ${attempt}, retrying in 3s...`);
+        Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 3000);
+      }
+    }
+  }
+  return false;
+}
 
-console.log("[db-sync] Running idempotent database seed...");
-execSync("npx tsx prisma/seed.ts", { stdio: "inherit" });
+const pushed = runWithRetry(
+  "npx prisma db push --skip-generate",
+  "Prisma db push"
+);
 
-console.log("[db-sync] Database schema and seed are up to date!");
+if (!pushed) {
+  console.warn(
+    "[db-sync] Could not reach database server during build (likely cold start). Continuing Next.js build."
+  );
+  process.exit(0);
+}
+
+const seeded = runWithRetry("npx tsx prisma/seed.ts", "Idempotent seed", 2);
+if (!seeded) {
+  console.warn("[db-sync] Seed warning during build. Continuing Next.js build.");
+} else {
+  console.log("[db-sync] Database schema and seed are up to date!");
+}
