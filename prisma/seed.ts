@@ -42,7 +42,7 @@ async function main() {
   const adminPassword = await bcrypt.hash("admin123", 10);
   const wpPassword = await bcrypt.hash("wp123456", 10);
 
-  // 1. Super Admin
+  // 1. Super Admin (selalu dipastikan ada)
   await prisma.user.upsert({
     where: { email: "admin@sulbarprov.go.id" },
     update: {},
@@ -54,6 +54,15 @@ async function main() {
       fullName: "Super Admin ESDM Sulawesi Barat",
     },
   });
+
+  // Hanya isi data contoh 6 WP jika belum ada data usaha di database
+  const existingBusinessCount = await prisma.businessProfile.count();
+  if (existingBusinessCount > 0) {
+    console.log(
+      `Seed dilewati untuk contoh WP (sudah ada ${existingBusinessCount} WP terdaftar).`
+    );
+    return;
+  }
 
   const now = new Date();
   const currentMonth = now.getMonth() + 1;
