@@ -60,11 +60,11 @@ async function main() {
   if (existingBusinessCount > 0) {
     // Backfill koordinat & zona CAT untuk data lama yang belum punya
     const geoDefaults: Record<string, { lat: number; lng: number; cat: string }> = {
-      "Kabupaten Mamuju": { lat: -2.6775, lng: 118.8869, cat: "CAT Mamuju" },
-      "Kabupaten Majene": { lat: -3.5403, lng: 118.9707, cat: "CAT Majene" },
+      "Kabupaten Mamuju": { lat: -2.6775, lng: 118.8869, cat: "CAT Sampaga" },
+      "Kabupaten Majene": { lat: -3.5403, lng: 118.9707, cat: "Non-CAT (Luar Cekungan Air Tanah)" },
       "Kabupaten Polewali Mandar": { lat: -3.4325, lng: 119.3435, cat: "CAT Polewali" },
-      "Kabupaten Mamasa": { lat: -2.9364, lng: 119.3812, cat: "Non-CAT Dataran Tinggi Mamasa" },
-      "Kabupaten Mamuju Tengah": { lat: -2.0491, lng: 119.3364, cat: "CAT Karossa–Topoyo" },
+      "Kabupaten Mamasa": { lat: -2.9364, lng: 119.3812, cat: "Non-CAT (Luar Cekungan Air Tanah)" },
+      "Kabupaten Mamuju Tengah": { lat: -2.0491, lng: 119.3364, cat: "CAT Sampaga" },
       "Kabupaten Pasangkayu": { lat: -1.1743, lng: 119.3665, cat: "CAT Pasangkayu" },
     };
     const withoutGeo = await prisma.businessProfile.findMany({
