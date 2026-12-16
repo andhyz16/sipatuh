@@ -80,7 +80,7 @@ export async function GET(request: Request) {
       regency: biz.regency,
       catZone: biz.catZone,
       category: biz.category,
-      phone: biz.user.phone,
+      phone: biz.contactPhone || biz.user?.phone || "",
       permitNumber: biz.permitNumber,
       permitDebitM3PerDay: biz.permitDebitM3PerDay,
       monthlyQuotaM3: score.debitEvaluation.monthlyQuotaM3,

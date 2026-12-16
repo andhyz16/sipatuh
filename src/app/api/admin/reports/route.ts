@@ -102,21 +102,25 @@ export async function PATCH(request: Request) {
     const indicatorLabel = indicatorDef?.label || report.indicatorType;
     const periodText = `${MONTH_NAMES_ID[report.periodMonth - 1] || ""} ${report.periodYear}`;
 
-    await prisma.notification.create({
-      data: {
-        userId: report.business.userId,
-        type: decision === "APPROVED" ? "REPORT_APPROVED" : "REPORT_REJECTED",
-        title:
-          decision === "APPROVED"
-            ? `Laporan Disetujui: ${indicatorDef?.shortLabel || indicatorLabel}`
-            : `Laporan Perlu Perbaikan: ${indicatorDef?.shortLabel || indicatorLabel}`,
-        message:
-          decision === "APPROVED"
-            ? `Laporan ${indicatorLabel} periode ${periodText} telah diverifikasi dan disetujui oleh Admin.${adminNotes ? ` Catatan: ${adminNotes}` : ""}`
-            : `Laporan ${indicatorLabel} periode ${periodText} ditolak. Alasan: ${adminNotes}. Silakan kirim ulang laporan dengan bukti yang sesuai.`,
-      },
-    });
+    if (report.business.userId) {
+      await prisma.notification.create({
+        data: {
+          userId: report.business.userId,
+          type: decision === "APPROVED" ? "REPORT_APPROVED" : "REPORT_REJECTED",
+          title:
+            decision === "APPROVED"
+              ? `Laporan Disetujui: ${indicatorDef?.shortLabel || indicatorLabel}`
+              : `Laporan Perlu Perbaikan: ${indicatorDef?.shortLabel || indicatorLabel}`,
+          message:
+            decision === "APPROVED"
+              ? `Laporan ${indicatorLabel} periode ${periodText} telah diverifikasi dan disetujui oleh Admin.${adminNotes ? ` Catatan: ${adminNotes}` : ""}`
+              : `Laporan ${indicatorLabel} periode ${periodText} ditolak. Alasan: ${adminNotes}. Silakan kirim ulang laporan dengan bukti yang sesuai.`,
+        },
+      });
+    }
 
+    const wpPhone =
+      report.business.contactPhone || report.business.user?.phone || "";
     const waMessage = buildVerificationWaMessage({
       businessName: report.business.businessName,
       ownerName: report.business.ownerName,
@@ -130,15 +134,17 @@ export async function PATCH(request: Request) {
       message:
         decision === "APPROVED"
           ? "Laporan berhasil disetujui dan masuk ke skor kepatuhan WP."
-          : "Laporan ditolak dan notifikasi perbaikan telah dikirim ke portal WP.",
+          : "Laporan ditolak dan catatan perbaikan tersimpan.",
       report: updated,
-      whatsappPreview: {
-        reportId: updated.id,
-        businessName: report.business.businessName,
-        phone: report.business.user.phone,
-        waMeUrl: buildWaMeUrl(report.business.user.phone, waMessage),
-        fonnteConfigured: Boolean(process.env.FONNTE_TOKEN),
-      },
+      whatsappPreview: wpPhone
+        ? {
+            reportId: updated.id,
+            businessName: report.business.businessName,
+            phone: wpPhone,
+            waMeUrl: buildWaMeUrl(wpPhone, waMessage),
+            fonnteConfigured: Boolean(process.env.FONNTE_TOKEN),
+          }
+        : null,
     });
   } catch (err) {
     console.error("Verify report error:", err);

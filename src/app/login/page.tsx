@@ -67,10 +67,10 @@ export default function LoginPage() {
             </div>
             <div>
               <h1 className="text-xl font-extrabold text-slate-900">
-                Masuk ke AKUIFER
+                Masuk Admin — AKUIFER
               </h1>
               <p className="text-xs text-slate-500">
-                Patuh Izinnya, Terfasilitasi Usahanya, Terjaga Airnya
+                Dinas ESDM Provinsi Sulawesi Barat • Patuh, Mudah, Terjaga
               </p>
             </div>
           </div>
@@ -123,14 +123,9 @@ export default function LoginPage() {
             </button>
           </form>
 
-          <div className="mt-6 border-t border-slate-100 pt-5 text-center text-sm text-slate-600">
-            Belum terdaftar sebagai Wajib Pajak?{" "}
-            <Link
-              href="/register"
-              className="font-semibold text-sky-700 hover:text-sky-800 hover:underline"
-            >
-              Daftar WP di sini
-            </Link>
+          <div className="mt-6 border-t border-slate-100 pt-4 text-center text-xs text-slate-500">
+            Akses masuk khusus untuk Admin pengelola data izin air tanah
+            Provinsi Sulawesi Barat.
           </div>
         </div>
       </div>

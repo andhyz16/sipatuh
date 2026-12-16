@@ -7,7 +7,6 @@ import {
   ClipboardCheck,
   CheckCircle2,
   ArrowRight,
-  Building2,
   MapPin,
 } from "lucide-react";
 import { getSession } from "@/lib/auth";
@@ -56,16 +55,15 @@ export default async function HomePage() {
                     href="/login"
                     className="inline-flex items-center justify-center gap-2 rounded-xl bg-sky-500 px-6 py-3 text-sm font-semibold text-white shadow-lg shadow-sky-900/40 hover:bg-sky-400 transition"
                   >
-                    Masuk ke Portal (WP / Admin)
+                    Masuk ke Dashboard Admin
                     <ArrowRight className="h-4 w-4" />
                   </Link>
-                  <Link
-                    href="/register"
+                  <a
+                    href="#indikator"
                     className="inline-flex items-center justify-center gap-2 rounded-xl border border-white/25 bg-white/10 px-6 py-3 text-sm font-semibold text-white hover:bg-white/15 transition"
                   >
-                    <Building2 className="h-4 w-4" />
-                    Pendaftaran WP Baru
-                  </Link>
+                    Lihat Indikator Kepatuhan
+                  </a>
                 </div>
               </div>
 

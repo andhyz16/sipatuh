@@ -22,17 +22,22 @@ model User {
 
 model BusinessProfile {
   id                  String             @id @default(cuid())
-  userId              String             @unique
-  user                User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId              String?            @unique
+  user                User?              @relation(fields: [userId], references: [id], onDelete: SetNull)
   businessName        String
   ownerName           String
+  contactPhone        String?
+  contactEmail        String?
   province            String             @default("Sulawesi Barat")
   regency             String
   district            String
   addressDetail       String
   category            String             // "OVER_10" | "UNDER_OR_EQUAL_10"
   permitNumber        String?
+  permitType          String?            // "Penataan" | "Izin Baru"
   permitDebitM3PerDay Float?
+  wellDepthM          Float?
+  pumpType            String?            // "Centrifugal" | "Submersible"
   permitDate          DateTime
   permitExpiryDate    DateTime
   latitude            Float?

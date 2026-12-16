@@ -64,16 +64,18 @@ export async function PATCH(request: Request) {
       },
     });
 
-    await prisma.notification.create({
-      data: {
-        userId: existing.business.userId,
-        type: "INFO",
-        title: `Tanggapan ${
-          existing.type === "KEBERATAN" ? "Pengajuan Keberatan" : "Konsultasi"
-        }: ${existing.subject}`,
-        message: adminReply,
-      },
-    });
+    if (existing.business.userId) {
+      await prisma.notification.create({
+        data: {
+          userId: existing.business.userId,
+          type: "INFO",
+          title: `Tanggapan ${
+            existing.type === "KEBERATAN" ? "Pengajuan Keberatan" : "Konsultasi"
+          }: ${existing.subject}`,
+          message: adminReply,
+        },
+      });
+    }
 
     return NextResponse.json({
       message: "Tanggapan layanan fasilitasi berhasil dikirim ke pelaku usaha.",

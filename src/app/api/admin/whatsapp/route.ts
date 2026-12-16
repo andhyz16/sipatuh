@@ -64,10 +64,19 @@ export async function POST(request: Request) {
       adminNotes: report.adminNotes,
     });
 
-    const whatsapp = await sendWhatsAppMessage(
-      report.business.user.phone,
-      waMessage
-    );
+    const phone =
+      report.business.contactPhone || report.business.user?.phone || "";
+    if (!phone) {
+      return NextResponse.json(
+        {
+          error:
+            "Nomor HP/WA perusahaan belum diisi. Silakan lengkapi di Detail → Edit Data WP.",
+        },
+        { status: 400 }
+      );
+    }
+
+    const whatsapp = await sendWhatsAppMessage(phone, waMessage);
 
     return NextResponse.json({
       message: whatsapp.sentViaApi

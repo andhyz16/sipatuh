@@ -6,7 +6,6 @@ import {
   SESSION_COOKIE_NAME,
   verifyPassword,
 } from "@/lib/auth";
-import { syncPermitNotificationForUser } from "@/lib/notifications";
 
 export async function POST(request: Request) {
   try {
@@ -46,20 +45,17 @@ export async function POST(request: Request) {
       );
     }
 
-    if (user.role === "WP" && user.businessProfile) {
-      await syncPermitNotificationForUser(
-        user.id,
-        user.businessProfile.businessName,
-        user.businessProfile.permitExpiryDate,
+    if (user.role !== "SUPER_ADMIN") {
+      return NextResponse.json(
         {
-          ownerName: user.businessProfile.ownerName,
-          phone: user.phone,
-          permitNumber: user.businessProfile.permitNumber,
-        }
+          error:
+            "Akses login aplikasi AKUIFER khusus untuk Admin Dinas ESDM Provinsi Sulawesi Barat.",
+        },
+        { status: 403 }
       );
     }
 
-    const role = user.role === "SUPER_ADMIN" ? "SUPER_ADMIN" : "WP";
+    const role = "SUPER_ADMIN" as const;
     const token = await createSessionToken({
       userId: user.id,
       role,

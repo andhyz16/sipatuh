@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getSession } from "@/lib/auth";
+import { getSession, normalizePhone } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import {
   calculateComplianceScore,
@@ -10,6 +10,7 @@ import {
   buildPermitWarningWaMessage,
   sendWhatsAppMessage,
 } from "@/lib/whatsapp";
+import { isValidSulbarRegency } from "@/lib/sulbar-regions";
 
 export async function GET(
   request: Request,
@@ -54,9 +55,154 @@ export async function GET(
     periodYear,
   });
 
+  const resolvedPhone = business.contactPhone || business.user?.phone || "";
+  const resolvedEmail = business.contactEmail || business.user?.email || "";
+
   return NextResponse.json({
-    business,
+    business: {
+      ...business,
+      user: {
+        email: resolvedEmail,
+        phone: resolvedPhone,
+      },
+    },
     score,
+  });
+}
+
+export async function PATCH(
+  request: Request,
+  context: { params: Promise<{ id: string }> }
+) {
+  const session = await getSession();
+  if (!session || session.role !== "SUPER_ADMIN") {
+    return NextResponse.json({ error: "Akses ditolak." }, { status: 403 });
+  }
+
+  const { id } = await context.params;
+  try {
+    const body = await request.json();
+    const businessName = String(body.businessName || "").trim();
+    const ownerName = String(body.ownerName || "").trim();
+    const regency = String(body.regency || "").trim();
+    const district = String(body.district || "").trim();
+    const addressDetail = String(body.addressDetail || "").trim();
+
+    if (!businessName || !ownerName || !regency || !district) {
+      return NextResponse.json(
+        { error: "Nama usaha, pemilik, kabupaten, dan kecamatan wajib diisi." },
+        { status: 400 }
+      );
+    }
+    if (!isValidSulbarRegency(regency)) {
+      return NextResponse.json(
+        { error: "Kabupaten harus berada di wilayah Provinsi Sulawesi Barat." },
+        { status: 400 }
+      );
+    }
+
+    const debit =
+      body.permitDebitM3PerDay !== undefined &&
+      body.permitDebitM3PerDay !== "" &&
+      body.permitDebitM3PerDay !== null
+        ? Number(body.permitDebitM3PerDay)
+        : 5;
+    const safeDebit = Number.isFinite(debit) ? debit : 5;
+    const category = safeDebit > 10 ? "OVER_10" : "UNDER_OR_EQUAL_10";
+
+    const wellDepthM =
+      body.wellDepthM !== undefined &&
+      body.wellDepthM !== "" &&
+      body.wellDepthM !== null
+        ? Number(body.wellDepthM)
+        : null;
+    const latitude =
+      body.latitude !== undefined &&
+      body.latitude !== "" &&
+      body.latitude !== null
+        ? Number(body.latitude)
+        : null;
+    const longitude =
+      body.longitude !== undefined &&
+      body.longitude !== "" &&
+      body.longitude !== null
+        ? Number(body.longitude)
+        : null;
+
+    const permitExpiryDate = new Date(String(body.permitExpiryDate || ""));
+    if (Number.isNaN(permitExpiryDate.getTime())) {
+      return NextResponse.json(
+        { error: "Tanggal masa berlaku izin tidak valid." },
+        { status: 400 }
+      );
+    }
+
+    const permitDateRaw = body.permitDate
+      ? new Date(String(body.permitDate))
+      : null;
+
+    const updated = await prisma.businessProfile.update({
+      where: { id },
+      data: {
+        businessName,
+        ownerName,
+        regency,
+        district,
+        addressDetail:
+          addressDetail || `Kec. ${district}, ${regency}, Sulawesi Barat`,
+        category,
+        permitNumber: body.permitNumber
+          ? String(body.permitNumber).trim()
+          : null,
+        permitType: body.permitType ? String(body.permitType).trim() : null,
+        permitDebitM3PerDay: safeDebit,
+        wellDepthM:
+          wellDepthM !== null && Number.isFinite(wellDepthM) ? wellDepthM : null,
+        pumpType: body.pumpType ? String(body.pumpType).trim() : null,
+        ...(permitDateRaw && !Number.isNaN(permitDateRaw.getTime())
+          ? { permitDate: permitDateRaw }
+          : {}),
+        permitExpiryDate,
+        latitude:
+          latitude !== null && Number.isFinite(latitude) ? latitude : null,
+        longitude:
+          longitude !== null && Number.isFinite(longitude) ? longitude : null,
+        catZone: body.catZone ? String(body.catZone).trim() : null,
+        contactPhone: body.contactPhone
+          ? normalizePhone(String(body.contactPhone).trim())
+          : null,
+        contactEmail: body.contactEmail
+          ? String(body.contactEmail).trim().toLowerCase()
+          : null,
+      },
+    });
+
+    return NextResponse.json({
+      message: `Data WP "${updated.businessName}" berhasil diperbarui.`,
+      business: updated,
+    });
+  } catch (err) {
+    console.error("Update WP error:", err);
+    return NextResponse.json(
+      { error: "Gagal memperbarui data WP." },
+      { status: 500 }
+    );
+  }
+}
+
+export async function DELETE(
+  _request: Request,
+  context: { params: Promise<{ id: string }> }
+) {
+  const session = await getSession();
+  if (!session || session.role !== "SUPER_ADMIN") {
+    return NextResponse.json({ error: "Akses ditolak." }, { status: 403 });
+  }
+
+  const { id } = await context.params;
+  await prisma.businessProfile.delete({ where: { id } });
+  return NextResponse.json({
+    message: "Data WP berizin berhasil dihapus.",
   });
 }
 
@@ -90,25 +236,38 @@ export async function POST(
     );
   }
 
+  const phone = business.contactPhone || business.user?.phone || "";
   const permitEvaluation = evaluatePermitStatus(business.permitExpiryDate);
 
   const inAppMessage =
     customMessage ||
     `Yth. ${business.ownerName} (${business.businessName}), masa berlaku izin pengusahaan air tanah Anda berakhir pada ${formatDateID(
       business.permitExpiryDate
-    )}. Mohon segera mengajukan perpanjangan izin ke instansi terkait di Provinsi Sulawesi Barat.`;
+    )}. Mohon segera mengajukan perpanjangan izin ke Dinas ESDM Provinsi Sulawesi Barat.`;
 
-  await prisma.notification.create({
-    data: {
-      userId: business.userId,
-      type:
-        permitEvaluation.status === "EXPIRED"
-          ? "PERMIT_EXPIRED"
-          : "PERMIT_WARNING",
-      title,
-      message: inAppMessage,
-    },
-  });
+  if (business.userId) {
+    await prisma.notification.create({
+      data: {
+        userId: business.userId,
+        type:
+          permitEvaluation.status === "EXPIRED"
+            ? "PERMIT_EXPIRED"
+            : "PERMIT_WARNING",
+        title,
+        message: inAppMessage,
+      },
+    });
+  }
+
+  if (!phone) {
+    return NextResponse.json(
+      {
+        error:
+          "Nomor HP/WA perusahaan belum diisi. Klik Edit Data WP terlebih dahulu untuk mengisi nomor WhatsApp.",
+      },
+      { status: 400 }
+    );
+  }
 
   const waText =
     customMessage ||
@@ -120,12 +279,12 @@ export async function POST(
       permitEvaluation,
     });
 
-  const whatsapp = await sendWhatsAppMessage(business.user.phone, waText);
+  const whatsapp = await sendWhatsAppMessage(phone, waText);
 
   return NextResponse.json({
     message: whatsapp.sentViaApi
-      ? `Notifikasi aplikasi & pesan WhatsApp otomatis terkirim ke ${business.businessName} (${business.user.phone}).`
-      : `Notifikasi aplikasi tersimpan untuk ${business.businessName}. Membuka WhatsApp untuk mengirim pesan ke ${business.user.phone}.`,
+      ? `Pesan WhatsApp otomatis terkirim ke ${business.businessName} (${phone}).`
+      : `Membuka WhatsApp untuk mengirim pengingat ke ${business.businessName} (${phone}).`,
     whatsapp,
   });
 }

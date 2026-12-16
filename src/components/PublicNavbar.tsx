@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
-import { Droplets, Menu, X, LogIn, UserPlus, CheckCircle2 } from "lucide-react";
+import { Droplets, Menu, X, LogIn, CheckCircle2 } from "lucide-react";
 
 export function PublicNavbar() {
   const [open, setOpen] = useState(false);
@@ -30,19 +30,14 @@ export function PublicNavbar() {
             href="#indikator"
             className="rounded-xl px-3 py-2 text-sm font-medium text-slate-600 hover:text-sky-700 transition"
           >
-            Indikator
+            Indikator Kepatuhan
           </a>
           <Link
             href="/login"
-            className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 transition"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-sky-700 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-sky-800 transition"
           >
-            Masuk
-          </Link>
-          <Link
-            href="/register"
-            className="rounded-xl bg-sky-700 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-sky-800 transition"
-          >
-            Daftar WP
+            <LogIn className="h-4 w-4" />
+            Masuk Admin
           </Link>
         </div>
 
@@ -71,18 +66,10 @@ export function PublicNavbar() {
           <Link
             href="/login"
             onClick={() => setOpen(false)}
-            className="flex items-center gap-2.5 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm font-semibold text-slate-800"
-          >
-            <LogIn className="h-4 w-4 text-sky-700" />
-            Masuk ke Portal (WP / Admin)
-          </Link>
-          <Link
-            href="/register"
-            onClick={() => setOpen(false)}
             className="flex items-center justify-center gap-2 rounded-xl bg-sky-700 px-4 py-2.5 text-sm font-semibold text-white"
           >
-            <UserPlus className="h-4 w-4" />
-            Daftar Pelaku Usaha (WP)
+            <LogIn className="h-4 w-4" />
+            Masuk ke Portal Admin
           </Link>
         </div>
       )}

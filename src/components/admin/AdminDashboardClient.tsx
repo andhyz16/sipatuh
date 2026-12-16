@@ -27,6 +27,9 @@ import {
   Send,
   Menu,
   Settings,
+  Plus,
+  Upload,
+  FileSpreadsheet,
 } from "lucide-react";
 import {
   ComplianceLevelBadge,
@@ -34,8 +37,13 @@ import {
   ReportStatusBadge,
 } from "@/components/ComplianceBadge";
 import { WpDetailModal } from "@/components/admin/WpDetailModal";
+import { WpFormModal } from "@/components/admin/WpFormModal";
 import { NpatSimulator } from "@/components/NpatSimulator";
 import { AccountSettingsPanel } from "@/components/AccountSettingsPanel";
+import {
+  downloadWpExcelTemplate,
+  parseWpSpreadsheet,
+} from "@/lib/wp-excel";
 import {
   formatDateID,
   INDICATORS_OVER_10,
@@ -239,8 +247,10 @@ export function AdminDashboardClient({ adminName }: { adminName: string }) {
   const [replyText, setReplyText] = useState<Record<string, string>>({});
   const [replyingId, setReplyingId] = useState<string | null>(null);
 
-  // Detail modal & mobile menu
+  // Detail modal, add WP modal & mobile menu
   const [selectedWpId, setSelectedWpId] = useState<string | null>(null);
+  const [showAddWpModal, setShowAddWpModal] = useState(false);
+  const [importingWp, setImportingWp] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   function showToast(msg: string) {
@@ -287,6 +297,34 @@ export function AdminDashboardClient({ adminName }: { adminName: string }) {
   useEffect(() => {
     loadData();
   }, [loadData]);
+
+  async function handleImportWpExcel(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    setImportingWp(true);
+    try {
+      const parsed = await parseWpSpreadsheet(file);
+      const res = await fetch("/api/admin/wp", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ items: parsed.items }),
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        showToast(json.error || "Gagal mengimpor file Excel WP.");
+      } else {
+        showToast(json.message);
+        await loadData();
+      }
+    } catch (err) {
+      showToast(
+        err instanceof Error ? err.message : "Gagal membaca file Excel WP."
+      );
+    } finally {
+      setImportingWp(false);
+    }
+  }
 
   async function handleLogout() {
     await fetch("/api/auth/logout", { method: "POST" });
@@ -1106,21 +1144,50 @@ export function AdminDashboardClient({ adminName }: { adminName: string }) {
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h2 className="text-base font-bold text-slate-900">
-                  Status Kepatuhan Pelaku Usaha &amp; Alasan Rinci
+                  Daftar WP Berizin &amp; Status Kepatuhan
                 </h2>
                 <p className="text-xs text-slate-500">
                   Menampilkan {filteredWp.length} dari {overview.stats.totalWP}{" "}
-                  pelaku usaha air tanah Sulawesi Barat
+                  pelaku usaha berizin Dinas ESDM Sulawesi Barat
                 </p>
               </div>
-              <button
-                type="button"
-                onClick={handleExportRecapCsv}
-                className="inline-flex items-center gap-2 rounded-xl bg-emerald-700 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-800 transition cursor-pointer"
-              >
-                <Download className="h-4 w-4" />
-                Unduh Rekap CSV / Excel
-              </button>
+              <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 w-full sm:w-auto">
+                <button
+                  type="button"
+                  onClick={() => setShowAddWpModal(true)}
+                  className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-sky-700 px-3.5 py-2 text-xs font-semibold text-white hover:bg-sky-800 transition cursor-pointer"
+                >
+                  <Plus className="h-4 w-4" />
+                  Tambah WP
+                </button>
+                <button
+                  type="button"
+                  onClick={() => downloadWpExcelTemplate()}
+                  className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-sky-300 bg-sky-50 px-3 py-2 text-xs font-semibold text-sky-800 hover:bg-sky-100 transition cursor-pointer"
+                >
+                  <FileSpreadsheet className="h-4 w-4" />
+                  Template WP
+                </button>
+                <label className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-emerald-300 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800 hover:bg-emerald-100 transition cursor-pointer">
+                  <Upload className="h-4 w-4" />
+                  {importingWp ? "Mengimpor..." : "Import Excel WP"}
+                  <input
+                    type="file"
+                    accept=".xlsx,.xls,.csv"
+                    disabled={importingWp}
+                    onChange={handleImportWpExcel}
+                    className="hidden"
+                  />
+                </label>
+                <button
+                  type="button"
+                  onClick={handleExportRecapCsv}
+                  className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-emerald-700 px-3.5 py-2 text-xs font-semibold text-white hover:bg-emerald-800 transition cursor-pointer"
+                >
+                  <Download className="h-4 w-4" />
+                  Ekspor CSV
+                </button>
+              </div>
             </div>
 
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -1442,7 +1509,7 @@ export function AdminDashboardClient({ adminName }: { adminName: string }) {
                               </>
                             ) : (
                               <span className="text-slate-400">
-                                Telah diverifikasi ({rep.business.user.phone})
+                                Telah diverifikasi ({rep.business.user?.phone || "-"})
                               </span>
                             )}
                           </div>
@@ -1651,23 +1718,25 @@ export function AdminDashboardClient({ adminName }: { adminName: string }) {
                           <div className="text-xs text-slate-500 mt-1">
                             <strong>{sr.business.businessName}</strong> (
                             {sr.business.ownerName} • {sr.business.regency} •{" "}
-                            {sr.business.user.phone})
+                            {sr.business.user?.phone || "-"})
                           </div>
                         </div>
 
-                        <a
-                          href={`https://wa.me/${sr.business.user.phone
-                            .replace(/\D/g, "")
-                            .replace(/^0/, "62")}?text=${encodeURIComponent(
-                            `Halo ${sr.business.ownerName} (${sr.business.businessName}), menindaklanjuti ${sr.type} di AKUIFER perihal "${sr.subject}": `
-                          )}`}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-50 border border-emerald-200 px-3 py-1.5 text-xs font-semibold text-emerald-800 hover:bg-emerald-100"
-                        >
-                          <MessageCircle className="h-3.5 w-3.5" />
-                          Hubungi WA
-                        </a>
+                        {sr.business.user?.phone && (
+                          <a
+                            href={`https://wa.me/${sr.business.user.phone
+                              .replace(/\D/g, "")
+                              .replace(/^0/, "62")}?text=${encodeURIComponent(
+                              `Halo ${sr.business.ownerName} (${sr.business.businessName}), menindaklanjuti ${sr.type} di AKUIFER perihal "${sr.subject}": `
+                            )}`}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-50 border border-emerald-200 px-3 py-1.5 text-xs font-semibold text-emerald-800 hover:bg-emerald-100"
+                          >
+                            <MessageCircle className="h-3.5 w-3.5" />
+                            Hubungi WA
+                          </a>
+                        )}
                       </div>
 
                       <div className="rounded-lg bg-slate-50 p-3 text-xs text-slate-700">
@@ -2014,7 +2083,19 @@ export function AdminDashboardClient({ adminName }: { adminName: string }) {
           month={month}
           year={year}
           onClose={() => setSelectedWpId(null)}
+          onChanged={() => loadData()}
           onSendReminder={handleSendPermitReminder}
+        />
+      )}
+
+      {showAddWpModal && (
+        <WpFormModal
+          onClose={() => setShowAddWpModal(false)}
+          onSuccess={(msg) => {
+            setShowAddWpModal(false);
+            showToast(msg);
+            loadData();
+          }}
         />
       )}
     </div>
