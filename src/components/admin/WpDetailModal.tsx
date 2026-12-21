@@ -3,7 +3,6 @@
 import React, { useCallback, useEffect, useState } from "react";
 import {
   X,
-  MapPin,
   Phone,
   Mail,
   Calendar,
@@ -373,106 +372,111 @@ export function WpDetailModal({
                   />
                 </div>
               </div>
-              <div className="sm:col-span-8 space-y-2 text-xs text-slate-700">
-                <div className="text-sm font-bold text-slate-900">
-                  Pemilik: {detail.business.ownerName}
-                </div>
-                <div className="flex items-start gap-2">
-                  <MapPin className="h-3.5 w-3.5 text-sky-600 shrink-0 mt-0.5" />
-                  <span>
-                    {[
-                      detail.business.addressDetail,
-                      detail.business.village
-                        ? `Desa/Kel. ${detail.business.village}`
-                        : "",
-                      `Kec. ${detail.business.district}`,
-                      detail.business.regency,
-                      detail.business.province,
-                    ]
-                      .filter(Boolean)
-                      .join(", ")}
-                  </span>
-                </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 rounded-lg bg-white border border-slate-200 p-2.5 text-[11px]">
-                  <div>
-                    <span className="text-slate-400">NIB:</span>{" "}
-                    <strong>{detail.business.nib || "-"}</strong>
-                  </div>
-                  <div>
-                    <span className="text-slate-400">No. Registrasi:</span>{" "}
-                    <strong>{detail.business.registrationNumber || "-"}</strong>
-                  </div>
-                  <div>
-                    <span className="text-slate-400">Nomor IPAT:</span>{" "}
-                    <strong className="break-all">
-                      {detail.business.permitNumber || "-"}
-                    </strong>
-                  </div>
-                  <div>
-                    <span className="text-slate-400">Tgl Terbit / Jenis:</span>{" "}
-                    <strong>
-                      {formatDateID(detail.business.permitDate)} •{" "}
-                      {detail.business.permitType || "Penataan"}
-                    </strong>
-                  </div>
-                  <div>
-                    <span className="text-slate-400">Sumur:</span>{" "}
-                    <strong>
-                      {detail.business.wellNumber || "SB-1"} (Total{" "}
-                      {detail.business.wellCount || 1} sumur)
-                    </strong>
-                  </div>
-                  <div>
-                    <span className="text-slate-400">Debit IPAT:</span>{" "}
-                    <strong>
-                      {detail.business.permitDebitM3PerDay ?? "-"} m³/hari
-                    </strong>
-                  </div>
-                  <div className="sm:col-span-2">
-                    <span className="text-slate-400">Peruntukan / KBLI:</span>{" "}
-                    <strong>{detail.business.purpose || "-"}</strong>
-                  </div>
-                  <div>
-                    <span className="text-slate-400">Kedalaman / Ø:</span>{" "}
-                    <strong>
-                      {detail.business.wellDepthM ?? "-"} m
-                      {detail.business.wellDiameterInch
-                        ? ` / ${detail.business.wellDiameterInch} inchi`
-                        : ""}
-                    </strong>
-                  </div>
-                  <div>
-                    <span className="text-slate-400">Pompa:</span>{" "}
-                    <strong>
-                      {detail.business.pumpType || "-"}
-                      {detail.business.pumpDepth
-                        ? ` (ked. ${detail.business.pumpDepth})`
-                        : ""}
-                    </strong>
-                  </div>
-                  {(detail.business.aquiferDepth ||
-                    detail.business.screenDepth) && (
-                    <div className="sm:col-span-2">
-                      <span className="text-slate-400">
-                        Akuifer / Saringan:
-                      </span>{" "}
-                      <strong>
-                        {detail.business.aquiferDepth || "-"} • Saringan:{" "}
-                        {detail.business.screenDepth || "-"}
-                      </strong>
+              <div className="sm:col-span-8 space-y-2.5 text-xs text-slate-700">
+                <div className="rounded-xl bg-white border border-slate-200 divide-y divide-slate-100 text-xs overflow-hidden">
+                  {[
+                    {
+                      label: "Nama Pemegang Izin",
+                      value: detail.business.ownerName,
+                    },
+                    {
+                      label: "NIB",
+                      value: detail.business.nib || "-",
+                    },
+                    {
+                      label: "Jumlah Sumur / Sumur Ke-",
+                      value: `${detail.business.wellCount || 1} Sumur (${
+                        detail.business.wellNumber || "SB-1"
+                      })`,
+                    },
+                    {
+                      label: "Nomor IPAT (PB-UMKU)",
+                      value: detail.business.permitNumber || "-",
+                    },
+                    {
+                      label: "Tanggal Terbit & Jenis Izin",
+                      value: `${formatDateID(detail.business.permitDate)} • ${
+                        detail.business.permitType || "Penataan"
+                      }`,
+                    },
+                    {
+                      label: "Debit IPAT",
+                      value: `${detail.business.permitDebitM3PerDay ?? "-"} m³/hari`,
+                    },
+                    {
+                      label: "Nomor Registrasi Sumur",
+                      value: detail.business.registrationNumber || "-",
+                    },
+                    {
+                      label: "Peruntukan / KBLI",
+                      value: detail.business.purpose || "-",
+                    },
+                    {
+                      label: "Alamat Lokasi Sumur",
+                      value: [
+                        detail.business.addressDetail,
+                        detail.business.village
+                          ? `Desa/Kel. ${detail.business.village}`
+                          : "",
+                        `Kec. ${detail.business.district}`,
+                        detail.business.regency,
+                        detail.business.province,
+                      ]
+                        .filter(Boolean)
+                        .join(", "),
+                    },
+                    {
+                      label: "Koordinat (X / Y)",
+                      value: `X: ${detail.business.longitude ?? "-"}  |  Y: ${
+                        detail.business.latitude ?? "-"
+                      }`,
+                    },
+                    {
+                      label: "Zona CAT",
+                      value: detail.business.catZone || "-",
+                    },
+                    {
+                      label: "Kedalaman & Diameter",
+                      value: `${detail.business.wellDepthM ?? "-"} m${
+                        detail.business.wellDiameterInch
+                          ? ` • Ø ${detail.business.wellDiameterInch} inchi`
+                          : ""
+                      }`,
+                    },
+                    ...(detail.business.aquiferDepth ||
+                    detail.business.screenDepth
+                      ? [
+                          {
+                            label: "Akuifer & Saringan",
+                            value: `Akuifer ${
+                              detail.business.aquiferDepth || "-"
+                            } • Saringan ${
+                              detail.business.screenDepth || "-"
+                            }`,
+                          },
+                        ]
+                      : []),
+                    {
+                      label: "Jenis & Kedudukan Pompa",
+                      value: `${detail.business.pumpType || "-"}${
+                        detail.business.pumpDepth
+                          ? ` (Kedudukan ${detail.business.pumpDepth})`
+                          : ""
+                      }`,
+                    },
+                  ].map((row) => (
+                    <div
+                      key={row.label}
+                      className="grid grid-cols-1 sm:grid-cols-12 gap-0.5 sm:gap-2 px-3 py-1.5"
+                    >
+                      <span className="sm:col-span-5 text-slate-500">
+                        {row.label}
+                      </span>
+                      <span className="sm:col-span-7 font-semibold text-slate-900 break-words">
+                        {row.value}
+                      </span>
                     </div>
-                  )}
-                  <div>
-                    <span className="text-slate-400">Zona CAT:</span>{" "}
-                    <strong>{detail.business.catZone || "-"}</strong>
-                  </div>
-                  <div>
-                    <span className="text-slate-400">Koordinat (X / Y):</span>{" "}
-                    <strong>
-                      {detail.business.longitude ?? "-"} /{" "}
-                      {detail.business.latitude ?? "-"}
-                    </strong>
-                  </div>
+                  ))}
                 </div>
                 <div className="flex flex-wrap gap-3">
                   {detail.business.user.email && (

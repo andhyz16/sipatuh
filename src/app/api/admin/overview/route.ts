@@ -33,7 +33,7 @@ export async function GET(request: Request) {
         orderBy: { createdAt: "desc" },
       },
     },
-    orderBy: { createdAt: "desc" },
+    orderBy: [{ regency: "asc" }, { businessName: "asc" }],
   });
 
   const wpRecap = businesses.map((biz) => {

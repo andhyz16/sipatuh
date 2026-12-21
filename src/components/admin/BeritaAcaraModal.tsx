@@ -214,65 +214,62 @@ export function BeritaAcaraModal({
                 <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
                 Data Identitas &amp; Lokasi Sumur Terisi Otomatis dari SIPA:
               </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1 text-[11px] text-slate-700">
-                <div>
-                  <span className="text-slate-500">Pemegang Izin:</span>{" "}
-                  <strong>{targetWp.ownerName}</strong>
-                </div>
-                <div>
-                  <span className="text-slate-500">NIB:</span>{" "}
-                  <strong>{targetWp.nib || "-"}</strong>
-                </div>
-                <div>
-                  <span className="text-slate-500">Nomor IPAT:</span>{" "}
-                  <strong className="break-all">
-                    {targetWp.permitNumber || "-"}
-                  </strong>
-                </div>
-                <div>
-                  <span className="text-slate-500">No. Registrasi:</span>{" "}
-                  <strong>{targetWp.registrationNumber || "-"}</strong>
-                </div>
-                <div>
-                  <span className="text-slate-500">Tgl Terbit / Debit:</span>{" "}
-                  <strong>
-                    {targetWp.permitDate
+              <div className="rounded-lg bg-white/90 border border-emerald-200/80 divide-y divide-emerald-100 text-[11px] overflow-hidden">
+                {[
+                  { label: "Pemegang Izin", value: targetWp.ownerName },
+                  { label: "NIB", value: targetWp.nib || "-" },
+                  {
+                    label: "Jumlah Sumur / Sumur Ke-",
+                    value: `${targetWp.wellCount || 1} Sumur (${
+                      targetWp.wellNumber || "SB-1"
+                    })`,
+                  },
+                  { label: "Nomor IPAT", value: targetWp.permitNumber || "-" },
+                  {
+                    label: "Tgl Terbit IPAT",
+                    value: targetWp.permitDate
                       ? formatDateID(targetWp.permitDate)
-                      : "-"}{" "}
-                    • {targetWp.permitDebitM3PerDay ?? "-"} m³/hari
-                  </strong>
-                </div>
-                <div>
-                  <span className="text-slate-500">Sumur:</span>{" "}
-                  <strong>
-                    {targetWp.wellNumber || "SB-1"} (Total{" "}
-                    {targetWp.wellCount || 1} sumur)
-                  </strong>
-                </div>
-                <div className="sm:col-span-2">
-                  <span className="text-slate-500">Peruntukan:</span>{" "}
-                  <strong>{targetWp.purpose || "-"}</strong>
-                </div>
-                <div className="sm:col-span-2">
-                  <span className="text-slate-500">Lokasi Sumur:</span>{" "}
-                  <strong>
-                    {[
+                      : "-",
+                  },
+                  {
+                    label: "Debit IPAT",
+                    value: `${targetWp.permitDebitM3PerDay ?? "-"} m³/hari`,
+                  },
+                  {
+                    label: "Nomor Registrasi",
+                    value: targetWp.registrationNumber || "-",
+                  },
+                  { label: "Peruntukan / KBLI", value: targetWp.purpose || "-" },
+                  {
+                    label: "Lokasi Sumur",
+                    value: [
                       targetWp.addressDetail,
                       targetWp.village ? `Desa/Kel. ${targetWp.village}` : "",
                       targetWp.district ? `Kec. ${targetWp.district}` : "",
                       targetWp.regency,
                     ]
                       .filter(Boolean)
-                      .join(", ")}
-                  </strong>
-                </div>
-                <div className="sm:col-span-2">
-                  <span className="text-slate-500">Koordinat:</span>{" "}
-                  <strong>
-                    X: {targetWp.longitude ?? "-"} ; Y:{" "}
-                    {targetWp.latitude ?? "-"} ; Z: (diisi lapangan)
-                  </strong>
-                </div>
+                      .join(", "),
+                  },
+                  {
+                    label: "Koordinat",
+                    value: `X: ${targetWp.longitude ?? "-"} ; Y: ${
+                      targetWp.latitude ?? "-"
+                    } ; Z: (diisi lapangan)`,
+                  },
+                ].map((row) => (
+                  <div
+                    key={row.label}
+                    className="grid grid-cols-1 sm:grid-cols-12 gap-0.5 sm:gap-2 px-2.5 py-1"
+                  >
+                    <span className="sm:col-span-4 text-slate-500">
+                      {row.label}
+                    </span>
+                    <span className="sm:col-span-8 font-semibold text-slate-800 break-words">
+                      {row.value}
+                    </span>
+                  </div>
+                ))}
               </div>
               <p className="text-[11px] text-emerald-800 pt-1 border-t border-emerald-200/80">
                 Poin 1–10 hasil pengawasan lapangan, kotak centang, keterangan,

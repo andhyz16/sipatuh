@@ -513,8 +513,10 @@ export function AdminDashboardClient({ adminName }: { adminName: string }) {
     downloadCsv(
       `AKUIFER-Rekap-Kepatuhan-${MONTH_NAMES_ID[month - 1]}-${year}.csv`,
       [
+        "No.",
         "Nama Usaha",
         "Pemilik",
+        "NIB",
         "Kabupaten",
         "Zona CAT",
         "Kategori",
@@ -527,9 +529,11 @@ export function AdminDashboardClient({ adminName }: { adminName: string }) {
         "Rekomendasi Tindak Lanjut",
         "No. HP",
       ],
-      filteredWp.map((w) => [
+      filteredWp.map((w, idx) => [
+        String(idx + 1),
         w.businessName,
         w.ownerName,
+        w.nib || "-",
         w.regency,
         w.catZone || "-",
         w.category === "OVER_10" ? "> 10 m3/hari" : "<= 10 m3/hari",
@@ -1271,22 +1275,27 @@ export function AdminDashboardClient({ adminName }: { adminName: string }) {
                   Tidak ada pelaku usaha yang sesuai dengan filter.
                 </div>
               ) : (
-                filteredWp.map((w) => (
+                filteredWp.map((w, idx) => (
                   <div
                     key={w.id}
                     className="rounded-xl border border-slate-200 bg-slate-50/50 p-3.5 text-xs space-y-2.5"
                   >
                     <div className="flex items-start justify-between gap-2">
-                      <div className="min-w-0">
-                        <div className="font-bold text-slate-900 truncate">
-                          {w.businessName}
-                        </div>
-                        <div className="text-[11px] text-slate-500">
-                          {w.ownerName} • {w.regency}
-                        </div>
-                        <div className="text-[11px] font-medium text-sky-700 mt-0.5">
-                          {w.catZone} •{" "}
-                          {w.category === "OVER_10" ? ">10 m³" : "≤10 m³"}
+                      <div className="min-w-0 flex items-start gap-2">
+                        <span className="mt-0.5 inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-md bg-sky-100 px-1.5 text-[11px] font-bold text-sky-800">
+                          {idx + 1}
+                        </span>
+                        <div className="min-w-0">
+                          <div className="font-bold text-slate-900 truncate">
+                            {w.businessName}
+                          </div>
+                          <div className="text-[11px] text-slate-500">
+                            {w.ownerName} • {w.regency}
+                          </div>
+                          <div className="text-[11px] font-medium text-sky-700 mt-0.5">
+                            {w.catZone} •{" "}
+                            {w.category === "OVER_10" ? ">10 m³" : "≤10 m³"}
+                          </div>
                         </div>
                       </div>
                       <div className="text-right shrink-0">
@@ -1352,6 +1361,7 @@ export function AdminDashboardClient({ adminName }: { adminName: string }) {
               <table className="w-full text-left text-xs">
                 <thead className="bg-slate-50 text-slate-500 uppercase tracking-wider">
                   <tr>
+                    <th className="px-3 py-3 text-center w-12">No.</th>
                     <th className="px-4 py-3">Pelaku Usaha &amp; Zona CAT</th>
                     <th className="px-4 py-3">Kategori &amp; Izin</th>
                     <th className="px-4 py-3 text-center">Skor</th>
@@ -1363,15 +1373,18 @@ export function AdminDashboardClient({ adminName }: { adminName: string }) {
                   {filteredWp.length === 0 ? (
                     <tr>
                       <td
-                        colSpan={5}
+                        colSpan={6}
                         className="px-4 py-10 text-center text-slate-400"
                       >
                         Tidak ada pelaku usaha yang sesuai dengan filter.
                       </td>
                     </tr>
                   ) : (
-                    filteredWp.map((w) => (
+                    filteredWp.map((w, idx) => (
                       <tr key={w.id} className="hover:bg-slate-50/70 align-top">
+                        <td className="px-3 py-3.5 text-center font-bold text-slate-500 whitespace-nowrap">
+                          {idx + 1}
+                        </td>
                         <td className="px-4 py-3.5">
                           <div className="font-bold text-slate-900">
                             {w.businessName}
