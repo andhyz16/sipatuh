@@ -207,6 +207,28 @@ export function BeritaAcaraModal({
         </div>
 
         <form onSubmit={handleDownload} className="mt-4 space-y-4">
+          {/* Kop Surat Resmi Preview Banner */}
+          <div className="rounded-xl border border-slate-300 bg-white px-4 py-3 text-center shadow-2xs">
+            <div className="text-[11px] font-bold tracking-wide text-slate-800">
+              PEMERINTAH PROVINSI SULAWESI BARAT
+            </div>
+            <div className="text-xs sm:text-sm font-extrabold tracking-wide text-slate-950">
+              DINAS ENERGI DAN SUMBER DAYA MINERAL
+            </div>
+            <div className="text-[10px] text-slate-600 mt-0.5">
+              Jalan H. Abd. Malik Pattana Endeng, Rangas, Simboro dan Kepulauan,
+              Mamuju 91512
+            </div>
+            <div className="text-[10px] text-slate-500">
+              Laman: www.esdm.sulbarprov.go.id, Pos-el: esdm@sulbarprov.go.id
+            </div>
+            <div className="mt-2 border-t-2 border-b border-slate-900 h-1" />
+            <div className="mt-1.5 text-[10px] font-semibold text-emerald-700">
+              ✓ Template Word (.docx) sudah dilengkapi Kop Surat &amp; Logo Resmi
+              Provinsi Sulawesi Barat
+            </div>
+          </div>
+
           {/* Preview data SIPA yang otomatis terisi */}
           {targetWp ? (
             <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-3.5 text-xs space-y-2">

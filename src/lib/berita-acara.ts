@@ -143,19 +143,19 @@ function fillTableRowByLabel(
   if (!trimmedVal) return xml; // keep original dotted tab leader if empty
 
   const escapedLabel = labelText.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  // Match a <w:tr>...</w:tr> containing <w:t>labelText</w:t> and having 3 <w:tc> cells
+  // Match a <w:tr ...>...</w:tr> containing <w:t>labelText</w:t> and having 3 <w:tc> cells
   const rowRegex = new RegExp(
-    `(<w:tr>(?:(?!<w:tr>)[\\s\\S])*?<w:t[^>]*>${escapedLabel}<\\/w:t>[\\s\\S]*?<\\/w:tr>)`
+    `(<w:tr\\b[^>]*>(?:(?!<w:tr\\b)[\\s\\S])*?<w:t[^>]*>${escapedLabel}<\\/w:t>[\\s\\S]*?<\\/w:tr>)`
   );
 
   return xml.replace(rowRegex, (rowXml) => {
-    const cells = rowXml.match(/<w:tc>[\s\S]*?<\/w:tc>/g);
+    const cells = rowXml.match(/<w:tc\b[^>]*>[\s\S]*?<\/w:tc>/g);
     if (!cells || cells.length < 3) return rowXml;
     const thirdCell = cells[2];
 
     // Replace the paragraph inside the 3rd cell cleanly (remove right-aligned dotted tab leader)
     const updatedThirdCell = thirdCell.replace(
-      /<w:p>[\s\S]*?<\/w:p>/,
+      /<w:p\b[^>]*>[\s\S]*?<\/w:p>/,
       `<w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="276" w:lineRule="auto"/></w:pPr><w:r><w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Arial"/><w:sz w:val="21"/></w:rPr><w:t xml:space="preserve">${escapeXml(trimmedVal)}</w:t></w:r></w:p>`
     );
 
@@ -301,9 +301,10 @@ export async function generateBeritaAcaraDocx(
   if (p1Nama || p1Nip || p2Nama || p2Nip) {
     let sigIdx = 0;
     xml = xml.replace(
-      /<w:t>\(\.\.\.\.\.\.\.\.\.\.\.\.\.\.\.\.\.\.\.\.\.\.\.\.\.\.\.\.\.\.\.\.\.\.\.\.\.\.\.\.\.\.\.\.\.\.\.\.\.\.\.\.\)<\/w:t><w:br\/><w:t>NIP\. \.\.\.\.\.\.\.\.\.\.\.\.\.\.\.\.\.\.\.\.\.\.\.\.\.\.\.\.\.\.\.\.\.\.\.\.\.\.\.\.\.\.\.\.\.\.\.\.<\/w:t>/g,
+      /<w:t>\(\.{20,}\)<\/w:t>(?:<\/w:r><w:r[^>]*>)?<w:br\/><w:t>NIP\. \.{20,}<\/w:t>/g,
       (match) => {
         sigIdx += 1;
+        const sep = match.includes("</w:r>") ? "</w:r><w:r><w:br/>" : "<w:br/>";
         if (sigIdx === 1 && (p1Nama || p1Nip)) {
           const nama = p1Nama
             ? `(${escapeXml(p1Nama)})`
@@ -311,7 +312,7 @@ export async function generateBeritaAcaraDocx(
           const nip = p1Nip
             ? `NIP. ${escapeXml(p1Nip)}`
             : "NIP. ................................................";
-          return `<w:t>${nama}</w:t><w:br/><w:t>${nip}</w:t>`;
+          return `<w:t>${nama}</w:t>${sep}<w:t>${nip}</w:t>`;
         }
         if (sigIdx === 2 && (p2Nama || p2Nip)) {
           const nama = p2Nama
@@ -320,7 +321,7 @@ export async function generateBeritaAcaraDocx(
           const nip = p2Nip
             ? `NIP. ${escapeXml(p2Nip)}`
             : "NIP. ................................................";
-          return `<w:t>${nama}</w:t><w:br/><w:t>${nip}</w:t>`;
+          return `<w:t>${nama}</w:t>${sep}<w:t>${nip}</w:t>`;
         }
         return match;
       }
