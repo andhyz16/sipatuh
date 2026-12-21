@@ -26,18 +26,30 @@ model BusinessProfile {
   user                User?              @relation(fields: [userId], references: [id], onDelete: SetNull)
   businessName        String
   ownerName           String
+  nib                 String?            // Nomor Induk Berusaha (NIB)
   contactPhone        String?
   contactEmail        String?
   province            String             @default("Sulawesi Barat")
   regency             String
   district            String
+  village             String?            // Desa/Kelurahan lokasi sumur
   addressDetail       String
   category            String             // "OVER_10" | "UNDER_OR_EQUAL_10"
-  permitNumber        String?
+  permitNumber        String?            // Nomor IPAT / PB-UMKU
   permitType          String?            // "Penataan" | "Izin Baru"
+  permitAuthority     String?            // "Pemerintah Pusat" | "Pemerintah Daerah Provinsi"
+  permitDurationYears Int?               // Masa Berlaku Izin (tahun)
+  registrationNumber  String?            // Nomor Registrasi Sumur
+  wellCount           Int?               @default(1) // Jumlah Sumur yang dimiliki
+  wellNumber          String?            // Sumur Ke - (SB-1, SB-2, SG-1)
+  purpose             String?            // Peruntukan / KBLI
   permitDebitM3PerDay Float?
   wellDepthM          Float?
-  pumpType            String?            // "Centrifugal" | "Submersible"
+  wellDiameterInch    Float?
+  aquiferDepth        String?            // Kedalaman Akuifer yang disadap
+  screenDepth         String?            // Kedudukan Saringan (mbmt)
+  pumpType            String?            // "Centrifugal" | "Submersible" (+ kapasitas HP)
+  pumpDepth           String?            // Kedudukan Pompa (m)
   permitDate          DateTime
   permitExpiryDate    DateTime
   latitude            Float?

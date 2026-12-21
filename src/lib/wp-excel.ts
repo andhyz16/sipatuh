@@ -3,10 +3,18 @@ import { getDefaultCoordsForRegency } from "./cat-zones";
 export const WP_EXCEL_COLUMNS = [
   "Nama Usaha",
   "Pemilik",
+  "NIB",
+  "No. Registrasi Sumur",
+  "Jumlah Sumur",
+  "Sumur Ke",
+  "Peruntukan / KBLI",
+  "Alamat Sumur",
+  "Desa/Kelurahan",
   "Kecamatan",
   "Kabupaten",
   "Nomor SK",
   "Jenis Izin",
+  "Tanggal Terbit",
   "Masa Berlaku",
   "Latitude",
   "Longitude",
@@ -135,10 +143,18 @@ function pickCol(row: Record<string, unknown>, names: string[]): unknown {
 export interface ParsedWpImportRow {
   businessName: string;
   ownerName: string;
+  nib: string;
+  registrationNumber: string;
+  wellCount: number;
+  wellNumber: string;
+  purpose: string;
+  addressDetail: string;
+  village: string;
   district: string;
   regency: string;
   permitNumber: string;
   permitType: string;
+  permitDate: string;
   permitExpiryDate: string;
   latitude: number;
   longitude: number;
@@ -155,11 +171,19 @@ export async function downloadWpExcelTemplate() {
   const sampleRows = [
     {
       "Nama Usaha": "Hotel Contoh Mamuju (PT. Contoh Sejahtera)",
-      Pemilik: "PT. Contoh Sejahtera",
+      Pemilik: "PT. CONTOH SEJAHTERA",
+      NIB: "1505250069161",
+      "No. Registrasi Sumur": "76.02.01.1012.0.001",
+      "Jumlah Sumur": 1,
+      "Sumur Ke": "SB-1",
+      "Peruntukan / KBLI": "55120 - Hotel Melati",
+      "Alamat Sumur": "Jl. Diponegoro No. 10",
+      "Desa/Kelurahan": "Karema",
       Kecamatan: "Mamuju",
       Kabupaten: "Mamuju",
       "Nomor SK": "150525006916100099991",
       "Jenis Izin": "Penataan",
+      "Tanggal Terbit": "4 Maret 2026",
       "Masa Berlaku": "4 Maret 2031",
       Latitude: -2.689343,
       Longitude: 118.873448,
@@ -172,11 +196,19 @@ export async function downloadWpExcelTemplate() {
     },
     {
       "Nama Usaha": "AMDK Contoh Polman",
-      Pemilik: "H. Ahmad",
+      Pemilik: "CV CONTOH MANDAR",
+      NIB: "1107250100517",
+      "No. Registrasi Sumur": "76.04.03.1001.0.001",
+      "Jumlah Sumur": 2,
+      "Sumur Ke": "SB-2",
+      "Peruntukan / KBLI": "11051 - Industri Air Kemasan",
+      "Alamat Sumur": "Dusun Pakkamisang",
+      "Desa/Kelurahan": "Sidodadi",
       Kecamatan: "Wonomulyo",
       Kabupaten: "Polman",
       "Nomor SK": "110725010051700099992",
       "Jenis Izin": "Izin Baru",
+      "Tanggal Terbit": "13 April 2026",
       "Masa Berlaku": "13 April 2031",
       Latitude: -3.39538,
       Longitude: 119.211501,
@@ -283,16 +315,36 @@ export async function parseWpSpreadsheet(
       ])
     );
 
+    const wellCountVal =
+      parseFlexibleNumber(pickCol(row, ["Jumlah Sumur", "Jml Sumur"])) ?? 1;
+    const rawIssue = pickCol(row, ["Tanggal Terbit", "Tgl Terbit", "Tanggal Terbit IPAT"]);
+
     items.push({
       businessName,
       ownerName,
+      nib: String(pickCol(row, ["NIB", "Nomor Induk Berusaha"])).trim(),
+      registrationNumber: String(
+        pickCol(row, ["No. Registrasi Sumur", "Nomor Registrasi", "No Registrasi"])
+      ).trim(),
+      wellCount: Math.max(1, Math.round(wellCountVal)),
+      wellNumber:
+        String(pickCol(row, ["Sumur Ke", "Nomor Urut Sumur", "No Urut Sumur"])).trim() ||
+        "SB-1",
+      purpose: String(pickCol(row, ["Peruntukan / KBLI", "Peruntukan", "KBLI"])).trim(),
+      addressDetail: String(
+        pickCol(row, ["Alamat Sumur", "Alamat", "Alamat Lokasi Sumur"])
+      ).trim(),
+      village: String(
+        pickCol(row, ["Desa/Kelurahan", "Desa", "Kelurahan"])
+      ).trim(),
       district,
       regency,
       permitNumber: String(
-        pickCol(row, ["Nomor SK", "No SK", "Nomor Izin", "No. Izin"])
+        pickCol(row, ["Nomor SK", "No SK", "Nomor IPAT", "PB-UMKU", "Nomor Izin", "No. Izin"])
       ).trim(),
       permitType:
         String(pickCol(row, ["Jenis Izin"])).trim() || "Penataan",
+      permitDate: rawIssue ? parseFlexibleDate(rawIssue) : "",
       permitExpiryDate: parseFlexibleDate(
         pickCol(row, ["Masa Berlaku", "Tanggal Berakhir", "Berakhir"])
       ),

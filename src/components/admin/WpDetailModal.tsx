@@ -19,6 +19,7 @@ import {
   Upload,
   FileCheck2,
   Check,
+  FileDown,
 } from "lucide-react";
 import {
   ComplianceLevelBadge,
@@ -30,6 +31,7 @@ import {
   WpFormModal,
   type WpFormInitialData,
 } from "@/components/admin/WpFormModal";
+import { BeritaAcaraModal } from "@/components/admin/BeritaAcaraModal";
 import {
   formatDateID,
   getCategoryLabel,
@@ -53,9 +55,11 @@ interface DetailResponse {
     id: string;
     businessName: string;
     ownerName: string;
+    nib: string | null;
     province: string;
     regency: string;
     district: string;
+    village: string | null;
     addressDetail: string;
     category: string;
     catZone: string | null;
@@ -63,9 +67,19 @@ interface DetailResponse {
     longitude: number | null;
     permitNumber: string | null;
     permitType: string | null;
+    permitAuthority: string | null;
+    permitDurationYears: number | null;
+    registrationNumber: string | null;
+    wellCount: number | null;
+    wellNumber: string | null;
+    purpose: string | null;
     permitDebitM3PerDay: number | null;
     wellDepthM: number | null;
+    wellDiameterInch: number | null;
+    aquiferDepth: string | null;
+    screenDepth: string | null;
     pumpType: string | null;
+    pumpDepth: string | null;
     permitDate: string;
     permitExpiryDate: string;
     user: { email: string; phone: string };
@@ -95,6 +109,7 @@ export function WpDetailModal({
   const [detail, setDetail] = useState<DetailResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [showEditModal, setShowEditModal] = useState(false);
+  const [showBaModal, setShowBaModal] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
   // Admin direct compliance entry state
@@ -232,12 +247,22 @@ export function WpDetailModal({
         id: detail.business.id,
         businessName: detail.business.businessName,
         ownerName: detail.business.ownerName,
+        nib: detail.business.nib || "",
         regency: detail.business.regency,
         district: detail.business.district,
+        village: detail.business.village || "",
         addressDetail: detail.business.addressDetail,
         permitNumber: detail.business.permitNumber || "",
         permitType: detail.business.permitType || "Penataan",
+        permitDate: detail.business.permitDate.slice(0, 10),
         permitExpiryDate: detail.business.permitExpiryDate.slice(0, 10),
+        registrationNumber: detail.business.registrationNumber || "",
+        wellCount:
+          detail.business.wellCount !== null
+            ? String(detail.business.wellCount)
+            : "1",
+        wellNumber: detail.business.wellNumber || "SB-1",
+        purpose: detail.business.purpose || "",
         permitDebitM3PerDay:
           detail.business.permitDebitM3PerDay !== null
             ? String(detail.business.permitDebitM3PerDay)
@@ -246,7 +271,14 @@ export function WpDetailModal({
           detail.business.wellDepthM !== null
             ? String(detail.business.wellDepthM)
             : "",
+        wellDiameterInch:
+          detail.business.wellDiameterInch !== null
+            ? String(detail.business.wellDiameterInch)
+            : "",
+        aquiferDepth: detail.business.aquiferDepth || "",
+        screenDepth: detail.business.screenDepth || "",
         pumpType: detail.business.pumpType || "Centrifugal",
+        pumpDepth: detail.business.pumpDepth || "",
         latitude:
           detail.business.latitude !== null
             ? String(detail.business.latitude)
@@ -276,6 +308,14 @@ export function WpDetailModal({
           <div className="flex items-center gap-1.5 shrink-0">
             {detail && (
               <>
+                <button
+                  type="button"
+                  onClick={() => setShowBaModal(true)}
+                  className="inline-flex items-center gap-1 rounded-lg bg-indigo-700 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-indigo-800 cursor-pointer"
+                >
+                  <FileDown className="h-3.5 w-3.5" />
+                  <span>Berita Acara</span>
+                </button>
                 <button
                   type="button"
                   onClick={() => setShowEditModal(true)}
@@ -337,46 +377,100 @@ export function WpDetailModal({
                 <div className="text-sm font-bold text-slate-900">
                   Pemilik: {detail.business.ownerName}
                 </div>
-                <div className="flex items-center gap-2">
-                  <MapPin className="h-3.5 w-3.5 text-sky-600 shrink-0" />
+                <div className="flex items-start gap-2">
+                  <MapPin className="h-3.5 w-3.5 text-sky-600 shrink-0 mt-0.5" />
                   <span>
-                    Kec. {detail.business.district}, {detail.business.regency},{" "}
-                    {detail.business.province}
+                    {[
+                      detail.business.addressDetail,
+                      detail.business.village
+                        ? `Desa/Kel. ${detail.business.village}`
+                        : "",
+                      `Kec. ${detail.business.district}`,
+                      detail.business.regency,
+                      detail.business.province,
+                    ]
+                      .filter(Boolean)
+                      .join(", ")}
                   </span>
                 </div>
-                <div className="grid grid-cols-2 gap-1.5 rounded-lg bg-white border border-slate-200 p-2 text-[11px]">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 rounded-lg bg-white border border-slate-200 p-2.5 text-[11px]">
                   <div>
-                    <span className="text-slate-400">Nomor SK:</span>{" "}
+                    <span className="text-slate-400">NIB:</span>{" "}
+                    <strong>{detail.business.nib || "-"}</strong>
+                  </div>
+                  <div>
+                    <span className="text-slate-400">No. Registrasi:</span>{" "}
+                    <strong>{detail.business.registrationNumber || "-"}</strong>
+                  </div>
+                  <div>
+                    <span className="text-slate-400">Nomor IPAT:</span>{" "}
                     <strong className="break-all">
                       {detail.business.permitNumber || "-"}
                     </strong>
                   </div>
                   <div>
-                    <span className="text-slate-400">Jenis Izin:</span>{" "}
-                    <strong>{detail.business.permitType || "Penataan"}</strong>
-                  </div>
-                  <div>
-                    <span className="text-slate-400">Kedalaman / Pompa:</span>{" "}
+                    <span className="text-slate-400">Tgl Terbit / Jenis:</span>{" "}
                     <strong>
-                      {detail.business.wellDepthM ?? "-"} m /{" "}
-                      {detail.business.pumpType || "-"}
+                      {formatDateID(detail.business.permitDate)} •{" "}
+                      {detail.business.permitType || "Penataan"}
                     </strong>
                   </div>
                   <div>
-                    <span className="text-slate-400">Debit Maks:</span>{" "}
+                    <span className="text-slate-400">Sumur:</span>{" "}
+                    <strong>
+                      {detail.business.wellNumber || "SB-1"} (Total{" "}
+                      {detail.business.wellCount || 1} sumur)
+                    </strong>
+                  </div>
+                  <div>
+                    <span className="text-slate-400">Debit IPAT:</span>{" "}
                     <strong>
                       {detail.business.permitDebitM3PerDay ?? "-"} m³/hari
                     </strong>
                   </div>
+                  <div className="sm:col-span-2">
+                    <span className="text-slate-400">Peruntukan / KBLI:</span>{" "}
+                    <strong>{detail.business.purpose || "-"}</strong>
+                  </div>
+                  <div>
+                    <span className="text-slate-400">Kedalaman / Ø:</span>{" "}
+                    <strong>
+                      {detail.business.wellDepthM ?? "-"} m
+                      {detail.business.wellDiameterInch
+                        ? ` / ${detail.business.wellDiameterInch} inchi`
+                        : ""}
+                    </strong>
+                  </div>
+                  <div>
+                    <span className="text-slate-400">Pompa:</span>{" "}
+                    <strong>
+                      {detail.business.pumpType || "-"}
+                      {detail.business.pumpDepth
+                        ? ` (ked. ${detail.business.pumpDepth})`
+                        : ""}
+                    </strong>
+                  </div>
+                  {(detail.business.aquiferDepth ||
+                    detail.business.screenDepth) && (
+                    <div className="sm:col-span-2">
+                      <span className="text-slate-400">
+                        Akuifer / Saringan:
+                      </span>{" "}
+                      <strong>
+                        {detail.business.aquiferDepth || "-"} • Saringan:{" "}
+                        {detail.business.screenDepth || "-"}
+                      </strong>
+                    </div>
+                  )}
                   <div>
                     <span className="text-slate-400">Zona CAT:</span>{" "}
                     <strong>{detail.business.catZone || "-"}</strong>
                   </div>
                   <div>
-                    <span className="text-slate-400">Koordinat:</span>{" "}
+                    <span className="text-slate-400">Koordinat (X / Y):</span>{" "}
                     <strong>
-                      {detail.business.latitude ?? "-"},{" "}
-                      {detail.business.longitude ?? "-"}
+                      {detail.business.longitude ?? "-"} /{" "}
+                      {detail.business.latitude ?? "-"}
                     </strong>
                   </div>
                 </div>
@@ -730,6 +824,32 @@ export function WpDetailModal({
             loadDetail();
             onChanged?.();
           }}
+        />
+      )}
+
+      {showBaModal && detail && (
+        <BeritaAcaraModal
+          targetWp={{
+            id: detail.business.id,
+            businessName: detail.business.businessName,
+            ownerName: detail.business.ownerName,
+            nib: detail.business.nib,
+            wellCount: detail.business.wellCount,
+            wellNumber: detail.business.wellNumber,
+            permitNumber: detail.business.permitNumber,
+            permitDate: detail.business.permitDate,
+            permitDebitM3PerDay: detail.business.permitDebitM3PerDay,
+            registrationNumber: detail.business.registrationNumber,
+            purpose: detail.business.purpose,
+            addressDetail: detail.business.addressDetail,
+            village: detail.business.village,
+            district: detail.business.district,
+            regency: detail.business.regency,
+            latitude: detail.business.latitude,
+            longitude: detail.business.longitude,
+            phone: detail.business.user.phone,
+          }}
+          onClose={() => setShowBaModal(false)}
         />
       )}
     </div>

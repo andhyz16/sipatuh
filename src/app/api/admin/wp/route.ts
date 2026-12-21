@@ -7,16 +7,28 @@ import { getDefaultCoordsForRegency } from "@/lib/cat-zones";
 interface WpInputItem {
   businessName?: string;
   ownerName?: string;
+  nib?: string;
   regency?: string;
   district?: string;
+  village?: string;
   addressDetail?: string;
   permitNumber?: string;
   permitType?: string;
+  permitAuthority?: string;
+  permitDurationYears?: number | string | null;
+  registrationNumber?: string;
+  wellCount?: number | string | null;
+  wellNumber?: string;
+  purpose?: string;
   permitDate?: string;
   permitExpiryDate?: string;
   permitDebitM3PerDay?: number | string | null;
   wellDepthM?: number | string | null;
+  wellDiameterInch?: number | string | null;
+  aquiferDepth?: string;
+  screenDepth?: string;
   pumpType?: string;
+  pumpDepth?: string;
   latitude?: number | string | null;
   longitude?: number | string | null;
   catZone?: string;
@@ -87,21 +99,54 @@ async function upsertSingleWp(item: WpInputItem) {
     ? String(item.contactEmail).trim().toLowerCase()
     : null;
 
+  const wellCountNum =
+    item.wellCount !== undefined && item.wellCount !== "" && item.wellCount !== null
+      ? Math.max(1, Math.round(Number(item.wellCount)))
+      : 1;
+  const diameterNum =
+    item.wellDiameterInch !== undefined &&
+    item.wellDiameterInch !== "" &&
+    item.wellDiameterInch !== null
+      ? Number(item.wellDiameterInch)
+      : null;
+  const durationNum =
+    item.permitDurationYears !== undefined &&
+    item.permitDurationYears !== "" &&
+    item.permitDurationYears !== null
+      ? Math.max(1, Math.round(Number(item.permitDurationYears)))
+      : null;
+
   const payload = {
     businessName,
     ownerName,
+    nib: item.nib ? String(item.nib).trim() : null,
     contactPhone,
     contactEmail,
     province: SULBAR_PROVINCE,
     regency,
     district,
+    village: item.village ? String(item.village).trim() : null,
     addressDetail,
     category,
     permitNumber,
     permitType: item.permitType ? String(item.permitType).trim() : "Penataan",
+    permitAuthority: item.permitAuthority ? String(item.permitAuthority).trim() : null,
+    permitDurationYears:
+      durationNum !== null && Number.isFinite(durationNum) ? durationNum : null,
+    registrationNumber: item.registrationNumber
+      ? String(item.registrationNumber).trim()
+      : null,
+    wellCount: Number.isFinite(wellCountNum) ? wellCountNum : 1,
+    wellNumber: item.wellNumber ? String(item.wellNumber).trim() : "SB-1",
+    purpose: item.purpose ? String(item.purpose).trim() : null,
     permitDebitM3PerDay: safeDebit,
     wellDepthM: depthNum !== null && Number.isFinite(depthNum) ? depthNum : null,
+    wellDiameterInch:
+      diameterNum !== null && Number.isFinite(diameterNum) ? diameterNum : null,
+    aquiferDepth: item.aquiferDepth ? String(item.aquiferDepth).trim() : null,
+    screenDepth: item.screenDepth ? String(item.screenDepth).trim() : null,
     pumpType: item.pumpType ? String(item.pumpType).trim() : "Centrifugal",
+    pumpDepth: item.pumpDepth ? String(item.pumpDepth).trim() : null,
     permitDate,
     permitExpiryDate,
     latitude: Number.isFinite(latNum) ? latNum : geoDefault.lat,

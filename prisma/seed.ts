@@ -41,7 +41,7 @@ const OLD_DEMO_EMAILS = [
 ];
 
 async function main() {
-  console.log("Seeding database AKUIFER — 41 WP Berizin Resmi Dinas ESDM Sulbar...");
+  console.log("Seeding database AKUIFER — 41 WP Berizin & Data SIPA Lengkap Dinas ESDM Sulbar...");
 
   const adminPassword = await bcrypt.hash("admin123", 10);
 
@@ -74,48 +74,79 @@ async function main() {
     console.log(`Membersihkan ${oldDemoUsers.length} data contoh dummy lama.`);
   }
 
-  // 3. Masukkan 41 WP Berizin Resmi dari PDF Dinas ESDM Sulbar (idempotent berdasarkan permitNumber)
+  // 3. Sinkronkan 41 WP Berizin Resmi + Data Lengkap SIPA (idempotent & non-destruktif terhadap laporan kepatuhan)
   let inserted = 0;
+  let enriched = 0;
+
   for (const item of OFFICIAL_SULBAR_WP_LIST) {
+    const lookupNumbers = item.legacyPermitNumber
+      ? [item.permitNumber, item.legacyPermitNumber]
+      : [item.permitNumber];
+
     const existing = await prisma.businessProfile.findFirst({
-      where: { permitNumber: item.permitNumber },
+      where: { permitNumber: { in: lookupNumbers } },
     });
-    if (existing) continue;
 
+    const permitDate = new Date(item.permitDate);
     const expiryDate = new Date(item.permitExpiryDate);
-    // Estimasi tanggal terbit 5 tahun sebelum masa berlaku berakhir (bisa diedit Admin kapan saja)
-    const permitDate = new Date(expiryDate);
-    permitDate.setFullYear(permitDate.getFullYear() - 5);
-
     const category =
       item.permitDebitM3PerDay > 10 ? "OVER_10" : "UNDER_OR_EQUAL_10";
 
-    await prisma.businessProfile.create({
-      data: {
-        businessName: item.businessName,
-        ownerName: item.ownerName,
-        province: "Sulawesi Barat",
-        regency: item.regency,
-        district: item.district,
-        addressDetail: `Kec. ${item.district}, ${item.regency}, Sulawesi Barat`,
-        category,
-        permitNumber: item.permitNumber,
-        permitType: item.permitType,
-        permitDebitM3PerDay: item.permitDebitM3PerDay,
-        wellDepthM: item.wellDepthM,
-        pumpType: item.pumpType,
-        permitDate,
-        permitExpiryDate: expiryDate,
-        latitude: item.latitude,
-        longitude: item.longitude,
-        catZone: item.catZone,
-      },
-    });
-    inserted += 1;
+    const sipaData = {
+      businessName: item.businessName,
+      ownerName: item.ownerName,
+      nib: item.nib,
+      province: "Sulawesi Barat",
+      regency: item.regency,
+      district: item.district,
+      village: item.village,
+      addressDetail: item.addressDetail,
+      category,
+      permitNumber: item.permitNumber,
+      permitType: item.permitType,
+      permitAuthority: item.permitAuthority,
+      permitDurationYears: item.permitDurationYears,
+      registrationNumber: item.registrationNumber,
+      wellCount: item.wellCount,
+      wellNumber: item.wellNumber,
+      purpose: item.purpose,
+      permitDebitM3PerDay: item.permitDebitM3PerDay,
+      wellDepthM: item.wellDepthM,
+      wellDiameterInch: item.wellDiameterInch,
+      aquiferDepth: item.aquiferDepth,
+      screenDepth: item.screenDepth,
+      pumpType: item.pumpType,
+      pumpDepth: item.pumpDepth,
+      permitDate,
+      permitExpiryDate: expiryDate,
+      latitude: item.latitude,
+      longitude: item.longitude,
+      catZone: item.catZone,
+    };
+
+    if (existing) {
+      await prisma.businessProfile.update({
+        where: { id: existing.id },
+        data: {
+          ...sipaData,
+          // Jangan timpa nomor HP yang mungkin sudah diedit manual Admin jika SIPA kosong
+          contactPhone: existing.contactPhone || item.contactPhone || null,
+        },
+      });
+      enriched += 1;
+    } else {
+      await prisma.businessProfile.create({
+        data: {
+          ...sipaData,
+          contactPhone: item.contactPhone || null,
+        },
+      });
+      inserted += 1;
+    }
   }
 
   console.log(
-    `Seed selesai! ${inserted} WP berizin resmi baru ditambahkan (total referensi 41 WP Dinas ESDM Sulbar).`
+    `Seed selesai! ${inserted} WP baru ditambahkan, ${enriched} WP diperbarui dengan data SIPA lengkap (total 41 WP resmi).`
   );
 }
 

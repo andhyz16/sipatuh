@@ -141,13 +141,32 @@ export async function PATCH(
       ? new Date(String(body.permitDate))
       : null;
 
+    const wellCountRaw =
+      body.wellCount !== undefined && body.wellCount !== "" && body.wellCount !== null
+        ? Math.max(1, Math.round(Number(body.wellCount)))
+        : null;
+    const wellDiameterRaw =
+      body.wellDiameterInch !== undefined &&
+      body.wellDiameterInch !== "" &&
+      body.wellDiameterInch !== null
+        ? Number(body.wellDiameterInch)
+        : null;
+    const durationRaw =
+      body.permitDurationYears !== undefined &&
+      body.permitDurationYears !== "" &&
+      body.permitDurationYears !== null
+        ? Math.max(1, Math.round(Number(body.permitDurationYears)))
+        : null;
+
     const updated = await prisma.businessProfile.update({
       where: { id },
       data: {
         businessName,
         ownerName,
+        nib: body.nib ? String(body.nib).trim() : null,
         regency,
         district,
+        village: body.village ? String(body.village).trim() : null,
         addressDetail:
           addressDetail || `Kec. ${district}, ${regency}, Sulawesi Barat`,
         category,
@@ -155,10 +174,29 @@ export async function PATCH(
           ? String(body.permitNumber).trim()
           : null,
         permitType: body.permitType ? String(body.permitType).trim() : null,
+        permitAuthority: body.permitAuthority
+          ? String(body.permitAuthority).trim()
+          : null,
+        permitDurationYears:
+          durationRaw !== null && Number.isFinite(durationRaw) ? durationRaw : null,
+        registrationNumber: body.registrationNumber
+          ? String(body.registrationNumber).trim()
+          : null,
+        wellCount:
+          wellCountRaw !== null && Number.isFinite(wellCountRaw) ? wellCountRaw : 1,
+        wellNumber: body.wellNumber ? String(body.wellNumber).trim() : null,
+        purpose: body.purpose ? String(body.purpose).trim() : null,
         permitDebitM3PerDay: safeDebit,
         wellDepthM:
           wellDepthM !== null && Number.isFinite(wellDepthM) ? wellDepthM : null,
+        wellDiameterInch:
+          wellDiameterRaw !== null && Number.isFinite(wellDiameterRaw)
+            ? wellDiameterRaw
+            : null,
+        aquiferDepth: body.aquiferDepth ? String(body.aquiferDepth).trim() : null,
+        screenDepth: body.screenDepth ? String(body.screenDepth).trim() : null,
         pumpType: body.pumpType ? String(body.pumpType).trim() : null,
+        pumpDepth: body.pumpDepth ? String(body.pumpDepth).trim() : null,
         ...(permitDateRaw && !Number.isNaN(permitDateRaw.getTime())
           ? { permitDate: permitDateRaw }
           : {}),

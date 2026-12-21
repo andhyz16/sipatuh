@@ -9,15 +9,26 @@ export interface WpFormInitialData {
   id?: string;
   businessName: string;
   ownerName: string;
+  nib: string;
   regency: string;
   district: string;
+  village: string;
   addressDetail: string;
   permitNumber: string;
   permitType: string;
+  permitDate: string;
   permitExpiryDate: string;
+  registrationNumber: string;
+  wellCount: string;
+  wellNumber: string;
+  purpose: string;
   permitDebitM3PerDay: string;
   wellDepthM: string;
+  wellDiameterInch: string;
+  aquiferDepth: string;
+  screenDepth: string;
   pumpType: string;
+  pumpDepth: string;
   latitude: string;
   longitude: string;
   catZone: string;
@@ -26,7 +37,7 @@ export interface WpFormInitialData {
 }
 
 interface WpFormModalProps {
-  initial?: WpFormInitialData | null;
+  initial?: Partial<WpFormInitialData> | null;
   onClose: () => void;
   onSuccess: (message: string) => void;
 }
@@ -40,15 +51,26 @@ export function WpFormModal({ initial, onClose, onSuccess }: WpFormModalProps) {
     id: initial?.id,
     businessName: initial?.businessName || "",
     ownerName: initial?.ownerName || "",
+    nib: initial?.nib || "",
     regency: defaultReg,
     district: initial?.district || SULBAR_REGENCIES[defaultReg]?.[0] || "",
+    village: initial?.village || "",
     addressDetail: initial?.addressDetail || "",
     permitNumber: initial?.permitNumber || "",
     permitType: initial?.permitType || "Penataan",
+    permitDate: initial?.permitDate || "",
     permitExpiryDate: initial?.permitExpiryDate || "2031-12-31",
+    registrationNumber: initial?.registrationNumber || "",
+    wellCount: initial?.wellCount || "1",
+    wellNumber: initial?.wellNumber || "SB-1",
+    purpose: initial?.purpose || "",
     permitDebitM3PerDay: initial?.permitDebitM3PerDay || "10",
     wellDepthM: initial?.wellDepthM || "30",
+    wellDiameterInch: initial?.wellDiameterInch || "",
+    aquiferDepth: initial?.aquiferDepth || "",
+    screenDepth: initial?.screenDepth || "",
     pumpType: initial?.pumpType || "Centrifugal",
+    pumpDepth: initial?.pumpDepth || "",
     latitude: initial?.latitude || String(defaultGeo.lat),
     longitude: initial?.longitude || String(defaultGeo.lng),
     catZone: initial?.catZone || defaultGeo.defaultCat,
@@ -106,10 +128,10 @@ export function WpFormModal({ initial, onClose, onSuccess }: WpFormModalProps) {
         <div className="flex items-start justify-between border-b border-slate-100 pb-3.5">
           <div>
             <span className="text-[11px] font-bold uppercase tracking-wider text-sky-700">
-              Kelola Data Pelaku Usaha Berizin — AKUIFER
+              Kelola Data Pelaku Usaha &amp; SIPA — AKUIFER
             </span>
             <h3 className="text-base sm:text-lg font-bold text-slate-900 mt-0.5">
-              {isEdit ? "Edit Data WP Berizin" : "Tambah WP Berizin Baru"}
+              {isEdit ? "Edit Data WP Berizin (SIPA)" : "Tambah WP Berizin Baru"}
             </h3>
           </div>
           <button
@@ -147,7 +169,7 @@ export function WpFormModal({ initial, onClose, onSuccess }: WpFormModalProps) {
             </div>
             <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1">
-                Nama Pemilik / Badan Usaha *
+                Nama Pemegang Izin (Sesuai SIPA) *
               </label>
               <input
                 type="text"
@@ -156,8 +178,109 @@ export function WpFormModal({ initial, onClose, onSuccess }: WpFormModalProps) {
                 onChange={(e) =>
                   setForm({ ...form, ownerName: e.target.value })
                 }
-                placeholder="Nama pemilik atau direktur"
+                placeholder="Nama pelaku usaha di PB-UMKU"
                 className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+              />
+            </div>
+          </div>
+
+          <div className="grid gap-3 sm:grid-cols-3">
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
+                NIB
+              </label>
+              <input
+                type="text"
+                value={form.nib}
+                onChange={(e) => setForm({ ...form, nib: e.target.value })}
+                placeholder="13 digit NIB"
+                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
+                No. Registrasi Sumur
+              </label>
+              <input
+                type="text"
+                value={form.registrationNumber}
+                onChange={(e) =>
+                  setForm({ ...form, registrationNumber: e.target.value })
+                }
+                placeholder="76.04.04.1006.0.002"
+                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs"
+              />
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Jml Sumur
+                </label>
+                <input
+                  type="number"
+                  min="1"
+                  value={form.wellCount}
+                  onChange={(e) =>
+                    setForm({ ...form, wellCount: e.target.value })
+                  }
+                  className="w-full rounded-xl border border-slate-300 px-2.5 py-2 text-xs"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Sumur Ke-
+                </label>
+                <input
+                  type="text"
+                  value={form.wellNumber}
+                  onChange={(e) =>
+                    setForm({ ...form, wellNumber: e.target.value })
+                  }
+                  placeholder="SB-1"
+                  className="w-full rounded-xl border border-slate-300 px-2.5 py-2 text-xs"
+                />
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-slate-700 mb-1">
+              Peruntukan / KBLI
+            </label>
+            <input
+              type="text"
+              value={form.purpose}
+              onChange={(e) => setForm({ ...form, purpose: e.target.value })}
+              placeholder="Contoh: 55120 - Hotel Melati / 11051 - Industri Air Kemasan"
+              className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs"
+            />
+          </div>
+
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
+                Alamat Lokasi Sumur (Jalan / Dusun)
+              </label>
+              <input
+                type="text"
+                value={form.addressDetail}
+                onChange={(e) =>
+                  setForm({ ...form, addressDetail: e.target.value })
+                }
+                placeholder="Contoh: Jl. Todilaling"
+                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
+                Desa / Kelurahan
+              </label>
+              <input
+                type="text"
+                value={form.village}
+                onChange={(e) => setForm({ ...form, village: e.target.value })}
+                placeholder="Contoh: Pekkabata"
+                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs"
               />
             </div>
           </div>
@@ -202,7 +325,7 @@ export function WpFormModal({ initial, onClose, onSuccess }: WpFormModalProps) {
           <div className="grid gap-3 sm:grid-cols-3">
             <div className="sm:col-span-2">
               <label className="block text-xs font-semibold text-slate-700 mb-1">
-                Nomor SK Izin
+                Nomor IPAT / PB-UMKU
               </label>
               <input
                 type="text"
@@ -233,7 +356,20 @@ export function WpFormModal({ initial, onClose, onSuccess }: WpFormModalProps) {
           </div>
 
           <div className="grid gap-3 grid-cols-2 sm:grid-cols-4">
-            <div className="col-span-2 sm:col-span-1">
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
+                Tgl Terbit IPAT
+              </label>
+              <input
+                type="date"
+                value={form.permitDate}
+                onChange={(e) =>
+                  setForm({ ...form, permitDate: e.target.value })
+                }
+                className="w-full rounded-xl border border-slate-300 px-2.5 py-2 text-xs"
+              />
+            </div>
+            <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1">
                 Masa Berlaku *
               </label>
@@ -278,29 +414,74 @@ export function WpFormModal({ initial, onClose, onSuccess }: WpFormModalProps) {
                 className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
               />
             </div>
+          </div>
+
+          <div className="grid gap-3 grid-cols-2 sm:grid-cols-4">
             <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1">
-                Jenis Pompa
+                Diameter (inchi)
               </label>
-              <select
+              <input
+                type="number"
+                step="0.01"
+                value={form.wellDiameterInch}
+                onChange={(e) =>
+                  setForm({ ...form, wellDiameterInch: e.target.value })
+                }
+                placeholder="1.5"
+                className="w-full rounded-xl border border-slate-300 px-2.5 py-2 text-xs"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
+                Jenis/Daya Pompa
+              </label>
+              <input
+                type="text"
                 value={form.pumpType}
                 onChange={(e) => setForm({ ...form, pumpType: e.target.value })}
-                className="w-full rounded-xl border border-slate-300 bg-white px-2.5 py-2 text-xs"
-              >
-                <option value="Centrifugal">Centrifugal</option>
-                <option value="Submersible">Submersible</option>
-              </select>
+                placeholder="Submersible 1 HP"
+                className="w-full rounded-xl border border-slate-300 px-2.5 py-2 text-xs"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
+                Akuifer Disadap
+              </label>
+              <input
+                type="text"
+                value={form.aquiferDepth}
+                onChange={(e) =>
+                  setForm({ ...form, aquiferDepth: e.target.value })
+                }
+                placeholder="15 - 45 m"
+                className="w-full rounded-xl border border-slate-300 px-2.5 py-2 text-xs"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
+                Saringan (mbmt)
+              </label>
+              <input
+                type="text"
+                value={form.screenDepth}
+                onChange={(e) =>
+                  setForm({ ...form, screenDepth: e.target.value })
+                }
+                placeholder="29 - 43 mbmt"
+                className="w-full rounded-xl border border-slate-300 px-2.5 py-2 text-xs"
+              />
             </div>
           </div>
 
           <div className="grid gap-3 sm:grid-cols-3">
             <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1">
-                Latitude Sumur
+                Latitude Sumur (Y)
               </label>
               <input
                 type="number"
-                step="0.000001"
+                step="0.00000001"
                 value={form.latitude}
                 onChange={(e) => setForm({ ...form, latitude: e.target.value })}
                 className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs"
@@ -308,11 +489,11 @@ export function WpFormModal({ initial, onClose, onSuccess }: WpFormModalProps) {
             </div>
             <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1">
-                Longitude Sumur
+                Longitude Sumur (X)
               </label>
               <input
                 type="number"
-                step="0.000001"
+                step="0.00000001"
                 value={form.longitude}
                 onChange={(e) =>
                   setForm({ ...form, longitude: e.target.value })
@@ -349,7 +530,7 @@ export function WpFormModal({ initial, onClose, onSuccess }: WpFormModalProps) {
                 onChange={(e) =>
                   setForm({ ...form, contactPhone: e.target.value })
                 }
-                placeholder="0812xxxxxxxx (untuk kirim WA)"
+                placeholder="0812xxxxxxxx (untuk WA & Berita Acara)"
                 className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
               />
             </div>
@@ -383,7 +564,11 @@ export function WpFormModal({ initial, onClose, onSuccess }: WpFormModalProps) {
               className="inline-flex items-center gap-1.5 rounded-xl bg-sky-700 px-5 py-2 text-xs font-semibold text-white hover:bg-sky-800 disabled:opacity-60 cursor-pointer"
             >
               <Save className="h-3.5 w-3.5" />
-              {saving ? "Menyimpan..." : isEdit ? "Simpan Perubahan" : "Tambah WP"}
+              {saving
+                ? "Menyimpan..."
+                : isEdit
+                ? "Simpan Perubahan"
+                : "Tambah WP"}
             </button>
           </div>
         </form>
